@@ -367,7 +367,21 @@ jobs:
       - name: Package browser bundle
         shell: bash
         run: |
-          echo "hello from package step"
+          set +e
+          wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
+          if [ ! -d "$wwwroot" ]; then
+            wwwroot=""
+            while IFS= read -r f; do wwwroot="$(dirname "$f")"; break; done < <(find src/DQ9.Avalonia.Browser/bin -name 'index.html' 2>/dev/null)
+          fi
+          echo "wwwroot=$wwwroot"
+          if [ -n "$wwwroot" ] && [ -d "$wwwroot" ]; then
+            (cd "$wwwroot" && tar -czf "$OLDPWD/DQ9.Avalonia-browser-wasm.tar.gz" .) && echo "tar ok" || echo "tar failed"
+          else
+            echo "no wwwroot found"
+          fi
+          if [ -f DQ9.Avalonia-browser-wasm.tar.gz ]; then
+            sha256sum DQ9.Avalonia-browser-wasm.tar.gz > DQ9.Avalonia-browser-wasm.tar.gz.sha256
+          fi
           exit 0
 
       - name: Upload browser build
