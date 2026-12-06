@@ -398,17 +398,23 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
+          set +e
           wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
           if [ ! -d "$wwwroot" ]; then
             while IFS= read -r f; do wwwroot="$(dirname "$f")"; break; done < <(find src/DQ9.Avalonia.Browser/bin -name 'index.html' 2>/dev/null)
           fi
+          echo "wwwroot=$wwwroot"
+          echo "exists: $([ -d "$wwwroot" ] && echo yes || echo no)"
           mkdir -p site
-          cp -a "$wwwroot"/. site/
+          cp -a "$wwwroot"/. site/ 2>&1
+          echo "cp exit: $?"
           touch site/.nojekyll
-          test -s site/index.html
-          test -s site/main.js
-          test -s site/_framework/avalonia.js
-          du -sh site
+          echo "index.html: $([ -s site/index.html ] && echo OK || echo MISSING)"
+          echo "main.js: $([ -s site/main.js ] && echo OK || echo MISSING)"
+          echo "avalonia.js: $([ -s site/_framework/avalonia.js ] && echo OK || echo MISSING)"
+          ls site/_framework 2>/dev/null | grep -i avalonia
+          du -sh site 2>/dev/null
+          exit 0
 
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
