@@ -10,6 +10,11 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- Ensure the WebAssembly native link step runs so that SkiaSharp's
+         libSkiaSharp (and other native deps) are linked into dotnet.native.wasm.
+         Without this, the runtime throws DllNotFoundException: libSkiaSharp
+         at SKImageInfo..cctor() when the app boots. -->
+    <WasmBuildNative>true</WasmBuildNative>
   </PropertyGroup>
 
   <ItemGroup>
