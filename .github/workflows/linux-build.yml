@@ -331,7 +331,6 @@ jobs:
           dotnet publish src/DQ9.Avalonia.Browser/DQ9.Avalonia.Browser.csproj
           --configuration Release
           -p:ContinuousIntegrationBuild=true
-          -p:WasmBuildNative=true
 
       - name: Verify the WebAssembly bundle
         shell: bash
