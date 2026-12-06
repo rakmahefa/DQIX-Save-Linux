@@ -1,0 +1,132 @@
+# Changelog
+
+Les changements notables de ce projet sont documentés dans ce fichier.
+
+Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ;
+la version suit celle du client d'origine (0.7.0, suffixée du numéro de run CI
+pour les paquets Debian/AppImage).
+
+## [Non publié]
+
+### Ajouté
+
+- `README.md` — documentation complète du projet (essai en ligne, installation
+  Linux, utilisation, compilation, architecture, CI).
+- `CHANGELOG.md` — ce fichier.
+
+### Étudié — performance de la navigation (2026-12-07)
+
+L'application est perçue comme lente (~2 s) à chaque clic, menu et changement
+de paramètre, surtout dans la version navigateur. Investigation menée sur un
+banc headless (Skia réel, build Release) avec une sauvegarde utilisateur
+réelle ; chiffres natifs, à multiplier par 10 à 50 pour WebAssembly :
+
+| Mesure | Natif | Estimation WASM |
+|---|---|---|
+| Ouvrir le fichier (moteur) | 0,2 ms | négligeable |
+| `Screens.RefreshAll()` après ouverture (1er appel) | 112 ms | 1–3 s |
+| `Screens.RefreshAll()` suivants (annuler / bloc) | 16 ms | 0,3–0,8 s |
+| `window.Show()` + premier layout | 789 ms | plusieurs secondes |
+| Changement d'onglet (moyenne, 12 onglets) | 99 ms | 1–2 s |
+| Changement d'onglet *Characters* (1 891 visuels) | 147 ms | 2–3 s |
+| Changement d'onglet *General* (le plus léger étant *Monsters*) | 101 / 29 ms | 0,3–2 s |
+| Ouverture liste déroulante *Items* (1 179 éléments) | 60–120 ms | 0,6–6 s |
+| Frappe dans le sélecteur modal (1 180 lignes) | 44 ms puis ~7 ms | 0,5–2 s |
+
+Causes racines identifiées (classées par impact) :
+
+1. **ComboBox non virtualisées.** Le panneau d'éléments par défaut d'Avalonia
+   est un `StackPanel` : l'ouverture d'une liste déroulante matérialise *tous*
+   les conteneurs. Le sélecteur d'objets de l'onglet Items expose 1 179
+   éléments ; l'onglet Characters en ajoute 8 de 40 à ~280 (équipement).
+2. **Ré-materialisation des onglets.** Le `TabControl` détruit la vue de
+   l'onglet quitté et reconstruit intégralement celui affiché (XAML +
+   liaisons + layout) — 99 ms en natif, identique à chaque revisite.
+3. **Sélecteur modal non incrémental.** `SearchPickerViewModel.Rebuild()`
+   vide puis réajoute ~1 180 lignes à chaque frappe dans le champ de
+   recherche.
+4. **Service de recherche alloué trop tôt.** Le premier `RefreshAll()` (donc
+   la première ouverture de fichier) construit `SearchDataFileService` :
+   393 216 objets `SearchDungeonData` + un tampon de 4,7 Mo, même si
+   l'utilisateur n'utilise jamais la recherche de grottes.
+5. **`RefreshAll()` global.** Chaque annuler/rétablir/changement de bloc
+   rafraîchit les 12 écrans, visibles ou non.
+6. **Moteur (mineur en natif, sensible en WASM)** :
+   `ItemDataList.GetItem` parcourt linéairement la liste (~300 éléments par
+   appel) ; chaque lecture `DataValue` passe par
+   `Marshal.PtrToStructure` (réflexion) ; `RefreshAll` d'Items relit les
+   1 254 emplacements des 10 magasins.
+
+Le moteur métier lui-même est rapide : ouverture 0,2 ms, 10 000 lectures
+3,3 ms, 10 000 écritures avec annulation 6 ms, 100 éditions « argent » 0,5 ms.
+
+### Planifié — correctifs d'optimisation
+
+- **Virtualiser les sélecteurs** : remplacer les grandes `ComboBox` par un
+  contrôle filtrant (`AutoCompleteBox`) ou un panneau virtualisé, et
+  n'exposer que la liste du magasin courant (l'onglet Items n'a pas besoin
+  des 1 179 objets à la fois).
+- **Conserver les vues d'onglets** : matérialiser chaque écran une seule fois
+  et le garder en vie (cache de pages) pour que la revisite d'un onglet soit
+  immédiate.
+- **Sélecteur incrémental** : filtrer les lignes existantes au lieu de tout
+  reconstruire à chaque frappe, avec un léger délai (debounce 150–250 ms).
+- **Service de recherche paresseux** : ne construire `SearchDataFileService`
+  qu'à la première visite de l'onglet *Map search* (ou à la génération du
+  cache), en tâche de fond.
+- **`RefreshAll()` ciblé** : rafraîchir uniquement l'écran actif après
+  annuler/rétablir/bloc ; rafraîchir les écrans masqués à leur activation.
+- **Moteur** (optionnel) : index par dictionnaire pour `ItemDataList.GetItem`
+  et lectures/écritures directes (`Unsafe.Read`/`Write`) à la place du
+  marshalling par réflexion — gains importants sur WebAssembly.
+
+## [0.7.0] - 2026-12-06
+
+Version initiale : portage Linux natif et navigateur de l'éditeur DQ9_Cheat 0.7.
+
+### Ajouté
+
+- **`src/DQ9.Core`** — moteur métier portable extrait du client Windows :
+  format de sauvegarde (signature, CRC32 doubles, blocs 1/2 intermission),
+  couche `DataValue` avec annuler/rétablir, données de jeu (objets, métiers,
+  quêtes, monstres, titres, cartes au trésor), encodage DQ9, recherche de
+  grottes multi-cœurs avec cache disque atomique (`~/.cache/dq9-save-editor/`).
+- **`src/DQ9.Avalonia`** — application de bureau Avalonia 12 (MVVM sans
+  toolkit externe) : 12 onglets d'édition en parité avec le client d'origine,
+  validation à la saisie (`INotifyDataErrorInfo`), sélecteurs recherchables,
+  barre d'état avec gravité, annuler/rétablir, copie de bloc, harness
+  headless (`DQ9_SMOKE`, `DQ9_SMOKE_UI`, `DQ9_SMOKE_SHOTS`).
+- **`src/DQ9.Avalonia.Browser`** — tête WebAssembly : ouverture du fichier
+  via sélecteur du navigateur, enregistrement par téléchargement, tout
+  fonctionne côté client.
+- **`tests/DQ9.Core.Tests`** — 108 tests xUnit : encodage, format
+  (aller-retour octet par octet), édition, validation, parité des écrans,
+  recherche de cartes, chemins XDG.
+- **CI `.github/workflows/linux-build.yml`** — cinq jobs : cross-build du
+  client WinForms historique, client Avalonia Windows (x64/ARM64), Linux
+  natif (tests + binaire ELF vérifié + smoke tests + tar.gz), paquets
+  Debian/AppImage (avec smoke test AppImage), navigateur (bundle WASM +
+  déploiement GitHub Pages).
+- **Packaging** — scripts `pack/linux/build-deb.sh` et
+  `pack/linux/build-appimage.sh`.
+- **Documentation** — `spec.md` (cahier des charges P0–P7),
+  `docs/save-format.md`, `docs/linux-port-notes.md`,
+  `docs/screen-parity.md`, `docs/validation-report.md`.
+
+### Réparé
+
+- **Démarrage sans fenêtre sur Linux x64** : `App.axaml.cs` ne créait jamais
+  de `MainWindow` ; le processus démarrait sans fenêtre et restait zombie.
+  La fenêtre est désormais affichée sur le desktop lifetime classique
+  (96a59a4).
+- **Diagnostics de démarrage** : les erreurs fatales sont journalisées sur
+  `stderr` (avec indication X11/XWayland) et `DQ9_DEBUG=1` renvoie les
+  journaux Avalonia vers le terminal (96a59a4).
+- **CI navigateur — `NETSDK1147` (workload `wasm-tools-net10`)** : les
+  runners préinstallent le SDK .NET 11, qui écrasait silencieusement l'épingle
+  10.0.100 ; ajout d'un `global.json` à la racine (bande 10.0.x), épinglage
+  de chaque job, installation du workload `wasm-tools` avant la publication,
+  `pipefail` sur l'étape de publication (le pipeline `| tee` avalait le code
+  de sortie) et contrôles fatals du bundle et du site Pages au lieu de
+  déployer un site vide (96a59a4 et commits précédents cf6b6ca, 52bd187,
+  d13ffce, 7831853).
