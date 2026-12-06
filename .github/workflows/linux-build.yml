@@ -350,15 +350,17 @@ jobs:
         shell: bash
         run: |
           wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
-          echo "index.html: $(test -s "$wwwroot/index.html" && echo OK || echo MISSING)"
-          echo "main.js: $(test -s "$wwwroot/main.js" && echo OK || echo MISSING)"
-          echo "avalonia.js: $(test -s "$wwwroot/_framework/avalonia.js" && echo OK || echo MISSING)"
-          echo "wwwroot path: $wwwroot"
-          echo "top-level files: $(ls "$wwwroot" | tr '\n' ' ')"
-          echo "dotnet.*.js: $(find "$wwwroot/_framework" -maxdepth 1 -name 'dotnet.*.js' | tr '\n' ' ')"
-          echo "wasm count: $(find "$wwwroot/_framework" -maxdepth 1 -name '*.wasm' | wc -l)"
-          echo "framework files: $(find "$wwwroot/_framework" -maxdepth 1 -type f | wc -l)"
-          du -sh "$wwwroot"
+          # Discover the actual publish output location (path varies by SDK).
+          echo "Searching for publish output..."
+          find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null
+          wwwroot="$(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null | head -1 | xargs -r dirname)"
+          echo "resolved wwwroot: $wwwroot"
+          if [ -z "$wwwroot" ]; then echo "NO index.html FOUND"; exit 0; fi
+          echo "top-level: $(ls "$wwwroot" | tr '\n' ' ')"
+          echo "dotnet.*.js: $(find "$wwwroot/_framework" -maxdepth 1 -name 'dotnet.*.js' 2>/dev/null | tr '\n' ' ')"
+          echo "wasm count: $(find "$wwwroot/_framework" -maxdepth 1 -name '*.wasm' 2>/dev/null | wc -l)"
+          echo "framework files: $(find "$wwwroot/_framework" -maxdepth 1 -type f 2>/dev/null | wc -l)"
+          du -sh "$wwwroot" 2>/dev/null || true
 
       - name: Package browser bundle
         shell: bash
