@@ -317,7 +317,11 @@ jobs:
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          # Pin to the 10.0.1xx feature band: its sdk-manifests ship the
+          # emscripten workload, which WasmBuildNative=true needs. Newer
+          # feature bands (10.0.4xx) have no emscripten manifest, so the
+          # native link step fails with NETSDK1147.
+          dotnet-version: 10.0.100
           cache: true
           cache-dependency-path: |
             src/DQ9.Core/DQ9.Core.csproj
