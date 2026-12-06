@@ -2,48 +2,49 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:DQ9.Avalonia.ViewModels"
              xmlns:svm="clr-namespace:DQ9.Avalonia.ViewModels.Screens"
-             xmlns:views="clr-namespace:DQ9.Avalonia.Views.Screens"
+             xmlns:views="clr-namespace:DQ9.Avalonia.Views"
+             xmlns:screens="clr-namespace:DQ9.Avalonia.Views.Screens"
              x:Class="DQ9.Avalonia.Views.MainView"
              x:DataType="vm:MainViewModel">
 
-  <UserControl.DataTemplates>
-    <DataTemplate DataType="{x:Type svm:GeneralScreenViewModel}">
-      <views:GeneralScreen />
+  <UserControl.Resources>
+    <DataTemplate x:Key="TplGeneral" DataType="{x:Type svm:GeneralScreenViewModel}">
+      <screens:GeneralScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:CharactersScreenViewModel}">
-      <views:CharactersScreen />
+    <DataTemplate x:Key="TplCharacters" DataType="{x:Type svm:CharactersScreenViewModel}">
+      <screens:CharactersScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:ItemsScreenViewModel}">
-      <views:ItemsScreen />
+    <DataTemplate x:Key="TplItems" DataType="{x:Type svm:ItemsScreenViewModel}">
+      <screens:ItemsScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:QuestsScreenViewModel}">
-      <views:QuestsScreen />
+    <DataTemplate x:Key="TplQuests" DataType="{x:Type svm:QuestsScreenViewModel}">
+      <screens:QuestsScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:TitlesScreenViewModel}">
-      <views:TitlesScreen />
+    <DataTemplate x:Key="TplTitles" DataType="{x:Type svm:TitlesScreenViewModel}">
+      <screens:TitlesScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:MonstersScreenViewModel}">
-      <views:MonstersScreen />
+    <DataTemplate x:Key="TplMonsters" DataType="{x:Type svm:MonstersScreenViewModel}">
+      <screens:MonstersScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:FlagsScreenViewModel}">
-      <views:FlagsScreen />
+    <DataTemplate x:Key="TplFlags" DataType="{x:Type svm:FlagsScreenViewModel}">
+      <screens:FlagsScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:CollectionsScreenViewModel}">
-      <views:CollectionsScreen />
+    <DataTemplate x:Key="TplCollections" DataType="{x:Type svm:CollectionsScreenViewModel}">
+      <screens:CollectionsScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:InnScreenViewModel}">
-      <views:InnScreen />
+    <DataTemplate x:Key="TplInn" DataType="{x:Type svm:InnScreenViewModel}">
+      <screens:InnScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:WifiScreenViewModel}">
-      <views:WifiScreen />
+    <DataTemplate x:Key="TplWifi" DataType="{x:Type svm:WifiScreenViewModel}">
+      <screens:WifiScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:TreasureMapsScreenViewModel}">
-      <views:TreasureMapsScreen />
+    <DataTemplate x:Key="TplTreasureMaps" DataType="{x:Type svm:TreasureMapsScreenViewModel}">
+      <screens:TreasureMapsScreen />
     </DataTemplate>
-    <DataTemplate DataType="{x:Type svm:SearchScreenViewModel}">
-      <views:SearchScreen />
+    <DataTemplate x:Key="TplSearch" DataType="{x:Type svm:SearchScreenViewModel}">
+      <screens:SearchScreen />
     </DataTemplate>
-  </UserControl.DataTemplates>
+  </UserControl.Resources>
 
   <DockPanel Margin="8">
     <Menu DockPanel.Dock="Top">
@@ -95,12 +96,48 @@
     <!-- UX-08: editors stay disabled until a save is loaded; a first-run
          overlay tells the user what to do instead of dead-looking fields. -->
     <Grid Margin="0,8,0,0">
-      <TabControl IsEnabled="{Binding HasOpenFile}" ItemsSource="{Binding Screens.Screens}">
-        <TabControl.ItemTemplate>
-          <DataTemplate DataType="{x:Type vm:EditorScreenViewModel}">
-            <TextBlock Text="{Binding Header}" />
-          </DataTemplate>
-        </TabControl.ItemTemplate>
+      <!-- PERF: explicit TabItems whose content is a cached page (LazyView).
+           TabControl destroys and rebuilds DataTemplate-built content on
+           every selection change; a pre-created Control content is only
+           re-parented, so each screen is materialized once (on its first
+           visit) and revisits are immediate. -->
+      <TabControl IsEnabled="{Binding HasOpenFile}">
+        <TabItem Header="General">
+          <views:LazyView Page="{Binding Screens.General}" ViewTemplate="{StaticResource TplGeneral}" />
+        </TabItem>
+        <TabItem Header="Characters">
+          <views:LazyView Page="{Binding Screens.Characters}" ViewTemplate="{StaticResource TplCharacters}" />
+        </TabItem>
+        <TabItem Header="Items">
+          <views:LazyView Page="{Binding Screens.Items}" ViewTemplate="{StaticResource TplItems}" />
+        </TabItem>
+        <TabItem Header="Quests">
+          <views:LazyView Page="{Binding Screens.Quests}" ViewTemplate="{StaticResource TplQuests}" />
+        </TabItem>
+        <TabItem Header="Titles">
+          <views:LazyView Page="{Binding Screens.Titles}" ViewTemplate="{StaticResource TplTitles}" />
+        </TabItem>
+        <TabItem Header="Monsters">
+          <views:LazyView Page="{Binding Screens.Monsters}" ViewTemplate="{StaticResource TplMonsters}" />
+        </TabItem>
+        <TabItem Header="Flags">
+          <views:LazyView Page="{Binding Screens.Flags}" ViewTemplate="{StaticResource TplFlags}" />
+        </TabItem>
+        <TabItem Header="Alchemy">
+          <views:LazyView Page="{Binding Screens.Collections}" ViewTemplate="{StaticResource TplCollections}" />
+        </TabItem>
+        <TabItem Header="Rikka's Inn">
+          <views:LazyView Page="{Binding Screens.Inn}" ViewTemplate="{StaticResource TplInn}" />
+        </TabItem>
+        <TabItem Header="Wi-Fi DQVC">
+          <views:LazyView Page="{Binding Screens.Wifi}" ViewTemplate="{StaticResource TplWifi}" />
+        </TabItem>
+        <TabItem Header="Treasure maps">
+          <views:LazyView Page="{Binding Screens.TreasureMaps}" ViewTemplate="{StaticResource TplTreasureMaps}" />
+        </TabItem>
+        <TabItem Header="Map search">
+          <views:LazyView Page="{Binding Screens.Search}" ViewTemplate="{StaticResource TplSearch}" />
+        </TabItem>
       </TabControl>
 
       <Panel IsVisible="{Binding !HasOpenFile}">

@@ -247,6 +247,21 @@ public static class SmokeRunner
                 Save(window, Path.Combine(directory, $"tab-{i:00}-{Safe(screens[i].Header)}.png"));
             }
 
+            // PERF fix verification: tab pages are cached, so revisiting a
+            // tab must reuse the very same screen view instance (no rebuild).
+            tabControl.SelectedIndex = 2; // Items
+            Pump();
+            var itemsView = window.GetVisualDescendants().OfType<Views.Screens.ItemsScreen>().FirstOrDefault();
+            if (itemsView == null)
+                throw new InvalidDataException("shots: the Items tab did not materialize");
+            tabControl.SelectedIndex = 0;
+            Pump();
+            tabControl.SelectedIndex = 2;
+            Pump();
+            if (!ReferenceEquals(itemsView,
+                    window.GetVisualDescendants().OfType<Views.Screens.ItemsScreen>().FirstOrDefault()))
+                throw new InvalidDataException("shots: revisiting a tab rebuilt its view instead of reusing the cached page");
+
             // Characters: dedicated capture of the "Job levels & experience"
             // card — it sits beyond the first viewport width in the WrapPanel,
             // so render the card visual itself (all 13 rows, no scrolling).
