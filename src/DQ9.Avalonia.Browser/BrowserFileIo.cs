@@ -17,7 +17,11 @@ internal static partial class BrowserFileIo
     private static Task? _module;
 
     /// <summary>Imports the JS module. Safe to call more than once.</summary>
-    internal static Task EnsureLoadedAsync() => _module ??= JSHost.ImportAsync(Module, "/dq9-io.js");
+    // JSHost.ImportAsync resolves relative URLs against _framework/, so "../"
+    // reaches the site root. That keeps the module reachable both at the site
+    // root and under the GitHub Pages sub-path (/DQIX-Save-Linux/), where a
+    // root-absolute "/dq9-io.js" would 404.
+    internal static Task EnsureLoadedAsync() => _module ??= JSHost.ImportAsync(Module, "../dq9-io.js");
 
     [JSImport("pickSaveFile", Module)]
     private static partial Task<string?> PickSaveFileCore();

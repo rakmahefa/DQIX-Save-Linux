@@ -362,3 +362,56 @@ jobs:
             DQ9.Avalonia-browser-wasm.tar.gz.sha256
           if-no-files-found: error
           retention-days: 14
+
+  pages:
+    name: GitHub Pages (deploy the browser build)
+    runs-on: ubuntu-latest
+    needs: browser
+    # Only main publishes: pull requests still build the Wasm bundle above,
+    # but never touch the live site.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # Never cancel a deployment halfway through; a newer push queues behind it.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Download the browser bundle built above
+        uses: actions/download-artifact@v8
+        with:
+          name: DQ9.Avalonia-browser-wasm
+          path: pages-bundle
+
+      - name: Unpack the site
+        shell: bash
+        run: |
+          mkdir -p site
+          tar -xzf pages-bundle/DQ9.Avalonia-browser-wasm.tar.gz -C site
+          # Pages serves the artifact as-is, but keep the marker so the
+          # _framework/ folder is never filtered by static-site tooling.
+          touch site/.nojekyll
+          test -s site/index.html
+          test -s site/main.js
+          test -s site/_framework/avalonia.js
+          test -n "$(find site/_framework -maxdepth 1 -name 'dotnet.*.js' -print -quit)"
+          du -sh site
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload the Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
