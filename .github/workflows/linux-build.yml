@@ -385,7 +385,7 @@ jobs:
           exit 0
 
       - name: Upload browser build
-        uses: actions/upload-artifact@v8
+        uses: actions/upload-artifact@v7
         with:
           name: DQ9.Avalonia-browser-wasm
           path: |
