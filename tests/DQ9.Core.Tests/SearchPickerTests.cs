@@ -130,4 +130,93 @@ public class SearchPickerTests
         Assert.True(picker.Confirmed);
         Assert.Same(picker.Rows[0].Value, picker.Result);
     }
+
+    // ---- PERF: incremental filtering (rows are filtered, not rebuilt) ------
+
+    [Fact]
+    public void ItemPicker_SearchFiltersRowsIncrementallyWithoutRebuilding()
+    {
+        var picker = SearchPickerViewModel.ForItemTypes(new[] { (ItemType.Tool, "Items") });
+        var fullCount = picker.Rows.Count;
+        // a cached row instance survives every filtering pass untouched
+        var firstRealRow = picker.Rows[1];
+
+        picker.Search = "^Medic";
+        Assert.True(picker.Rows.Count >= 2);
+        Assert.Equal("(Empty — clears slot)", picker.Rows[0].Display); // exempt row stays first
+        Assert.Same(firstRealRow, picker.Rows[1]);                     // same instance, not a clone
+        Assert.All(picker.Rows.Skip(1), r => Assert.Matches("(?i)^Medic", r.Display));
+
+        // widening the search re-inserts the cached rows at their place
+        picker.Search = "";
+        Assert.Equal(fullCount, picker.Rows.Count);
+        Assert.Same(firstRealRow, picker.Rows[1]);
+    }
+
+    [Fact]
+    public void ItemPicker_TypeSwitchRebuildsTheCacheOnce()
+    {
+        var picker = SearchPickerViewModel.ForItemTypes(
+            new[] { (ItemType.Tool, "Items"), (ItemType.Weapon, "Weapons") });
+        var toolCount = picker.Rows.Count;
+        picker.SelectedTypeIndex = 1;
+        Assert.NotEqual(toolCount, picker.Rows.Count);
+        Assert.All(picker.Rows.Skip(1), r => Assert.IsType<ItemDataBase>(r.Value));
+    }
+
+    // ---- PERF: the UI debounce defers the filtering pass -------------------
+
+    private sealed class ManualScheduler : IDebounceScheduler
+    {
+        public Action? Scheduled;
+        public int Fired;
+
+        public void Schedule(Action action) => Scheduled = action;
+        public void Cancel() => Scheduled = null;
+
+        public void Fire()
+        {
+            Fired++;
+            var action = Scheduled;
+            Scheduled = null;
+            action?.Invoke();
+        }
+    }
+
+    [Fact]
+    public void Picker_DebouncedSearchAppliesOnlyWhenTheSchedulerFires()
+    {
+        var picker = SearchPickerViewModel.ForItemTypes(new[] { (ItemType.Tool, "Items") });
+        var fullCount = picker.Rows.Count;
+        var scheduler = new ManualScheduler();
+        picker.AttachScheduler(scheduler);
+
+        picker.Search = "^Medic";
+        Assert.NotNull(scheduler.Scheduled);
+        // deferred: the list still shows the unfiltered cache
+        Assert.Equal(fullCount, picker.Rows.Count);
+
+        scheduler.Fire();
+        Assert.Null(scheduler.Scheduled);
+        Assert.True(picker.Rows.Count < fullCount);
+        Assert.Equal("(Empty — clears slot)", picker.Rows[0].Display);
+        Assert.All(picker.Rows.Skip(1), r => Assert.Matches("(?i)^Medic", r.Display));
+
+        // a new keystroke re-arms the debounce and cancels the pending pass
+        picker.Search = "^Medici";
+        Assert.NotNull(scheduler.Scheduled);
+        Assert.Equal(1, scheduler.Fired);
+    }
+
+    [Fact]
+    public void Picker_DetachingTheSchedulerRestoresImmediateFiltering()
+    {
+        var picker = SearchPickerViewModel.ForItemTypes(new[] { (ItemType.Tool, "Items") });
+        var fullCount = picker.Rows.Count;
+        picker.AttachScheduler(new ManualScheduler());
+
+        picker.AttachScheduler(null);
+        picker.Search = "^Medic";
+        Assert.True(picker.Rows.Count < fullCount);
+    }
 }
