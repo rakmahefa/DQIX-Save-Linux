@@ -369,7 +369,12 @@ jobs:
         run: |
           echo "=== bin tree ==="
           find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null
-          wwwroot="$(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null | head -1 | xargs -r dirname)"
+          set +e
+          found=""
+          while IFS= read -r line; do found="$line"; break; done < <(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null)
+          wwwroot=""
+          if [ -n "$found" ]; then wwwroot="$(dirname "$found")"; fi
+          set -e
           echo "Packaging from: $wwwroot"
           if [ -z "$wwwroot" ] || [ ! -d "$wwwroot" ]; then echo "ERROR: no publish output found"; exit 0; fi
           tar -czf DQ9.Avalonia-browser-wasm.tar.gz -C "$wwwroot" .
