@@ -118,12 +118,14 @@ jobs:
         shell: pwsh
         run: |
           $publish = "src/DQ9.Avalonia/bin/Release/net10.0/${{ matrix.runtime }}/publish"
-          Test-Path "$publish/DQ9.Avalonia.exe" | ForEach-Object {
-            if (-not $_) { throw "missing DQ9.Avalonia.exe" }
+          $exe = Join-Path $publish "DQ9.Avalonia.exe"
+          if (-not (Test-Path $exe)) { throw "missing DQ9.Avalonia.exe" }
+          # pwsh 7 dropped -Encoding Byte: read the two magic bytes directly.
+          $header = [System.IO.File]::ReadAllBytes($exe)
+          if ($header.Length -lt 2 -or $header[0] -ne 0x4D -or $header[1] -ne 0x5A) {
+            throw "not a PE executable"
           }
-          Get-Content -Raw -Encoding Byte "$publish/DQ9.Avalonia.exe" -TotalCount 2 |
-            ForEach-Object { [System.Text.Encoding]::ASCII.GetString($_) } |
-            ForEach-Object { if ($_ -ne 'MZ') { throw "not a PE executable" } }
+          "PE header OK (MZ)"
 
       - name: Run Core reference tests on Windows
         run: >
@@ -247,6 +249,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: linux
+    env:
+      # dpkg-deb rejects versions that do not start with a digit, so a branch
+      # name cannot be used; tie the package version to the run number.
+      PACKAGE_VERSION: 0.7.0+${{ github.run_number }}
 
     steps:
       - name: Checkout source
@@ -260,10 +266,10 @@ jobs:
           cache-dependency-path: src/DQ9.Avalonia/DQ9.Avalonia.csproj
 
       - name: Build Debian package
-        run: ./pack/linux/build-deb.sh "${{ github.ref_name }}-auto" dist
+        run: ./pack/linux/build-deb.sh "$PACKAGE_VERSION" dist
 
       - name: Build AppImage
-        run: ./pack/linux/build-appimage.sh "${{ github.ref_name }}-auto" dist
+        run: ./pack/linux/build-appimage.sh "$PACKAGE_VERSION" dist
 
       - name: Smoke-test the AppImage (no-FUSE extraction)
         run: |
@@ -322,9 +328,11 @@ jobs:
           wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
           test -s "$wwwroot/index.html"
           test -s "$wwwroot/main.js"
-          test -s "$wwwroot/_framework/dotnet.js"
+          # dotnet.js is published fingerprinted (dotnet.<hash>.js) and resolved
+          # through the import map in index.html, so match the pattern.
+          test -n "$(find "$wwwroot/_framework" -maxdepth 1 -name 'dotnet.*.js' -print -quit)"
           test -s "$wwwroot/_framework/avalonia.js"
-          test "$(find "$wwwroot/_framework" -name '*.wasm' | wc -l)" -ge 10
+          test "$(find "$wwwroot/_framework" -maxdepth 1 -name '*.wasm' | wc -l)" -ge 10
           echo "framework files: $(find "$wwwroot/_framework" -maxdepth 1 -type f | wc -l)"
           du -sh "$wwwroot"
 
