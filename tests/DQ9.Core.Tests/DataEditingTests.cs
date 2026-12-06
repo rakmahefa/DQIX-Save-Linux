@@ -50,6 +50,38 @@ public class DataEditingTests
     }
 
     [Fact]
+    public void DataValue_PrimitiveTypesRoundTripThroughTheBuffer()
+    {
+        // PERF: reads/writes no longer go through Marshal.PtrToStructure /
+        // StructureToPtr — every primitive width of the engine must read back
+        // exactly what was written (byte, ushort, uint, int, ulong).
+        OpenDefaultSave();
+        var saveData = SaveDataManager.Instance.SaveData;
+        var data = saveData.Data;
+
+        saveData.BasisData.Money.Value = 8888888u;                     // uint write
+        Assert.Equal(8888888u, saveData.BasisData.Money.Value);        // uint read
+
+        SaveFileBuilder.WriteInt32Le(data, 11448, unchecked((int)0x00876543u)); // in range
+        Assert.Equal(0x876543u, saveData.BasisData.Money.Value);
+
+        // ulong (Rikka uid, offset 11520) — 48-bit value inside the UID mask
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(
+            data.AsSpan(11520, 8), 0xABCDEF012345UL);
+        Assert.Equal(0xABCDEF012345UL, saveData.RikkaData.UID);
+
+        // int (intermission X, offset 27108) — negative value included
+        SaveFileBuilder.WriteInt32Le(data, 27108, -12345678);
+        Assert.Equal(-12345678, saveData.BasisData.IntermissionX.Value);
+
+        // ushort (play time hour, offset 16024) and byte (minute, 16026)
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(16024, 2), 0xBEEF);
+        Assert.Equal((ushort)0xBEEF, saveData.BasisData.PlayTimeHour.Value);
+        data[16026] = 59;
+        Assert.Equal(59, saveData.BasisData.PlayTimeMinute.Value);
+    }
+
+    [Fact]
     public void Money_IsClampedToItsDeclaredRange()
     {
         OpenDefaultSave();

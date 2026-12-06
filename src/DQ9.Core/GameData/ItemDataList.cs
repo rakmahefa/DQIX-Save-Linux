@@ -35,6 +35,13 @@ internal static class ItemDataList
     private static readonly List<ItemDataBase> _alchemyShoeList = [];
     private static readonly List<ItemDataBase> _alchemyAccessoryList = [];
 
+    /// <summary>PERF: value → item lookup per item type, so GetItem is a
+    /// dictionary read instead of a linear scan of ~300 entries per call
+    /// (the Items refresh reads 1,254 store slots per refresh). Built once at
+    /// the end of the static constructor; keeps the “first match wins”
+    /// semantics of the original linear scan.</summary>
+    private static readonly Dictionary<ushort, ItemDataBase>[] _valueIndex;
+
     static ItemDataList()
     {
         var dataIndex1 = 7;
@@ -51,6 +58,23 @@ internal static class ItemDataList
         InitializeToolDataList(ref dataIndex2);
         InitializeImportantDataList(ref dataIndex2);
         MaxItemCollectionIndex = dataIndex2 - 1;
+        _valueIndex = BuildValueIndex();
+    }
+
+    private static Dictionary<ushort, ItemDataBase>[] BuildValueIndex()
+    {
+        var index = new Dictionary<ushort, ItemDataBase>[(int)ItemType.MAX];
+        for (var type = ItemType.Tool; type < ItemType.MAX; ++type)
+        {
+            var map = new Dictionary<ushort, ItemDataBase>();
+            var list = GetList(type);
+            if (list != null)
+                foreach (var item in list)
+                    if (!map.ContainsKey(item.Value)) // first entry wins, like the linear scan
+                        map.Add(item.Value, item);
+            index[(int)type] = map;
+        }
+        return index;
     }
 
     public static int MaxSmartndex { get; }
@@ -2103,24 +2127,17 @@ internal static class ItemDataList
 
     public static ItemDataBase GetItem(ItemType itemType, ushort itemValue)
     {
-        var list = GetList(itemType);
-        if (list != null)
-            foreach (var itemDataBase in list)
-                if (itemDataBase.Value == itemValue)
-                    return itemDataBase;
-        return null;
+        var index = (int)itemType;
+        if (index < 0 || index >= _valueIndex.Length)
+            return null;
+        return _valueIndex[index].TryGetValue(itemValue, out var item) ? item : null;
     }
 
     public static ItemDataBase GetItem(ushort itemValue)
     {
-        for (var index = 0; index < 10; ++index)
-        {
-            var list = GetList((ItemType)index);
-            if (list != null)
-                foreach (var itemDataBase in list)
-                    if (itemDataBase.Value == itemValue)
-                        return itemDataBase;
-        }
+        for (var index = 0; index < _valueIndex.Length; ++index)
+            if (_valueIndex[index].TryGetValue(itemValue, out var itemDataBase))
+                return itemDataBase;
 
         return null;
     }

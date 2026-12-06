@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace DQ9_Cheat.DataManager;
@@ -27,24 +28,22 @@ internal class DataValue<T> : DataValueBase where T : IComparable, IConvertible,
 
     public T Max { get; }
 
+    // PERF: every engine read used to go through Marshal.PtrToStructure
+    // (reflection marshalling of the raw byte buffer) and every write through
+    // Marshal.StructureToPtr; on WebAssembly each such call is costly. The
+    // engine only ever instantiates primitive types (byte, ushort, uint, int,
+    // ulong) whose in-memory layout is exactly the save-file layout, so the
+    // direct Unsafe.Read/Unsafe.Write below is behaviour-identical and also
+    // fixes the theoretical bool case: a managed bool is 1 byte here, like in
+    // the save, instead of the 4-byte Win32 BOOL the marshaler produced.
     private unsafe T InnerValue
     {
         set
         {
             if (value.CompareTo(Min) < 0 || value.CompareTo(Max) > 0 || value.CompareTo(Value) == 0)
                 return;
-            var length = Marshal.SizeOf(value);
-            var numArray = new byte[length];
-            fixed (byte* numPtr = &numArray[0])
-            {
-                var ptr = new IntPtr(numPtr);
-                Marshal.StructureToPtr(value, ptr, true);
-            }
-
-            if ((object)value is bool)
-                length = 1;
-            for (var index = 0; index < length; ++index)
-                _owner.Data[_dataOffset + index] = numArray[index];
+            fixed (byte* dataPtr = &_owner.Data[(int)_dataOffset])
+                Unsafe.Write(dataPtr, value);
         }
     }
 
@@ -52,12 +51,9 @@ internal class DataValue<T> : DataValueBase where T : IComparable, IConvertible,
     {
         get
         {
-            var min = Min;
             T obj;
-            fixed (byte* numPtr = &_owner.Data[(int)_dataOffset])
-            {
-                obj = (T)Marshal.PtrToStructure(new IntPtr(numPtr), min.GetType());
-            }
+            fixed (byte* dataPtr = &_owner.Data[(int)_dataOffset])
+                obj = Unsafe.Read<T>(dataPtr);
 
             if (obj.CompareTo(Min) < 0)
                 obj = Min;
@@ -72,18 +68,8 @@ internal class DataValue<T> : DataValueBase where T : IComparable, IConvertible,
             if (_redoValueList.Count > 0)
                 _redoValueList.Clear();
             _undoValueList.Push(Value);
-            var length = Marshal.SizeOf(value);
-            var numArray = new byte[length];
-            fixed (byte* numPtr = &numArray[0])
-            {
-                var ptr = new IntPtr(numPtr);
-                Marshal.StructureToPtr(value, ptr, true);
-            }
-
-            if ((object)value is bool)
-                length = 1;
-            for (var index = 0; index < length; ++index)
-                _owner.Data[_dataOffset + index] = numArray[index];
+            fixed (byte* dataPtr = &_owner.Data[(int)_dataOffset])
+                Unsafe.Write(dataPtr, value);
             SaveDataManager.Instance.UndoRedoMgr.Edited(new UndoRedoDataValue(this));
         }
     }
