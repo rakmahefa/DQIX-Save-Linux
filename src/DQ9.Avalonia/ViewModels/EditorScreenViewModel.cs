@@ -62,6 +62,12 @@ public abstract class EditorScreenViewModel : ObservableObject, INotifyDataError
     /// <summary>True when a save file is loaded in this session; bound to the screen IsEnabled.</summary>
     public bool IsFileLoaded => Engine.IsFileLoaded;
 
+    /// <summary>PERF: true when the screen must be re-read at its next
+    /// activation — set by <see cref="ScreenRegistry.RefreshActive"/> for
+    /// every hidden screen after an undo / redo / block change, cleared by
+    /// <see cref="Refresh"/>.</summary>
+    public bool IsStale { get; internal set; }
+
     /// <summary>Tab header of the screen.</summary>
     public abstract string Header { get; }
 
@@ -161,6 +167,7 @@ public abstract class EditorScreenViewModel : ObservableObject, INotifyDataError
         {
             _refreshing = false;
         }
+        IsStale = false; // the bound values are up to date again
     }
 
     protected abstract void OnRefresh();

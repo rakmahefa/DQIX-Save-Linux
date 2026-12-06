@@ -551,6 +551,57 @@ public class EditorScreensTests
         Assert.Equal("General", registry.General.Header);
     }
 
+    // ---- PERF: targeted refresh after undo / redo / block -------------------
+
+    [Fact]
+    public void ScreenRegistry_RefreshActiveRefreshesOnlyTheVisibleScreen()
+    {
+        var manager = OpenFixture();
+        var registry = new DQ9.Avalonia.ViewModels.ScreenRegistry();
+        registry.RefreshAll();
+        var generalBefore = registry.General.Money;
+
+        registry.ActiveIndex = 1; // Characters visible; General hidden
+        manager.SaveData.BasisData.Money.Value = 1234567u;
+        registry.RefreshActive();
+
+        // the hidden screen was not re-read; it is marked stale instead
+        Assert.Equal(generalBefore, registry.General.Money);
+        Assert.True(registry.General.IsStale);
+        Assert.False(registry.Characters.IsStale);
+
+        // activating a stale screen refreshes it
+        registry.ActiveIndex = 0;
+        Assert.False(registry.General.IsStale);
+        Assert.Equal("1234567", registry.General.Money);
+    }
+
+    [Fact]
+    public void ScreenRegistry_RefreshActiveRefreshesTheVisibleScreenImmediately()
+    {
+        var manager = OpenFixture();
+        var registry = new DQ9.Avalonia.ViewModels.ScreenRegistry();
+        registry.RefreshAll();
+
+        manager.SaveData.BasisData.Money.Value = 555000u;
+        registry.RefreshActive(); // General (index 0) is the active screen
+        Assert.False(registry.General.IsStale);
+        Assert.Equal("555000", registry.General.Money);
+        // the hidden screens wait for their activation
+        Assert.True(registry.Characters.IsStale);
+        Assert.True(registry.Items.IsStale);
+    }
+
+    [Fact]
+    public void ScreenRegistry_RefreshAllClearsEveryStaleFlag()
+    {
+        OpenFixture();
+        var registry = new DQ9.Avalonia.ViewModels.ScreenRegistry();
+        registry.RefreshActive(); // everything but the active screen is stale
+        registry.RefreshAll();
+        Assert.All(registry.Screens, s => Assert.False(s.IsStale));
+    }
+
     [Fact]
     public void Screens_GuardedWhileRefreshing()
     {

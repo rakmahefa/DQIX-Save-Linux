@@ -101,7 +101,7 @@
            every selection change; a pre-created Control content is only
            re-parented, so each screen is materialized once (on its first
            visit) and revisits are immediate. -->
-      <TabControl IsEnabled="{Binding HasOpenFile}">
+      <TabControl IsEnabled="{Binding HasOpenFile}" SelectedIndex="{Binding Screens.ActiveIndex}">
         <TabItem Header="General">
           <views:LazyView Page="{Binding Screens.General}" ViewTemplate="{StaticResource TplGeneral}" />
         </TabItem>

@@ -48,9 +48,11 @@ public sealed class MainViewModel : ObservableObject
         OpenCommand = new RelayCommand(async () => await OpenAsync(), () => true);
         SaveCommand = new RelayCommand(Save, () => HasOpenFile);
         SaveAsCommand = new RelayCommand(async () => await SaveAsAsync(), () => HasOpenFile);
-        UndoCommand = new RelayCommand(() => { SaveDataManager.Instance.UndoRedoMgr.Undo(); RefreshFromEngine(); Screens.RefreshAll(); },
+        // PERF: undo / redo / block switch refresh only the visible screen;
+        // hidden screens are marked stale and catch up at their activation.
+        UndoCommand = new RelayCommand(() => { SaveDataManager.Instance.UndoRedoMgr.Undo(); RefreshFromEngine(); Screens.RefreshActive(); },
             () => HasOpenFile && SaveDataManager.Instance.UndoRedoMgr.IsUndo);
-        RedoCommand = new RelayCommand(() => { SaveDataManager.Instance.UndoRedoMgr.Redo(); RefreshFromEngine(); Screens.RefreshAll(); },
+        RedoCommand = new RelayCommand(() => { SaveDataManager.Instance.UndoRedoMgr.Redo(); RefreshFromEngine(); Screens.RefreshActive(); },
             () => HasOpenFile && SaveDataManager.Instance.UndoRedoMgr.IsRedo);
         ApplyMoneyCommand = new RelayCommand(ApplyMoney,
             () => HasOpenFile && uint.TryParse(MoneyInput, out _));
@@ -145,7 +147,7 @@ public sealed class MainViewModel : ObservableObject
             if (value)
                 SaveDataManager.Instance.SelectedDataIndex = 0;
             RefreshFromEngine();
-            Screens.RefreshAll();
+            Screens.RefreshActive();
         }
     }
 
@@ -159,7 +161,7 @@ public sealed class MainViewModel : ObservableObject
             Set(ref _isBlock1Checked, false);
             SaveDataManager.Instance.SelectedDataIndex = 1;
             RefreshFromEngine();
-            Screens.RefreshAll();
+            Screens.RefreshActive();
             Raise(nameof(IsBlock1Checked));
         }
     }
@@ -281,7 +283,7 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(HasIntermission));
         Raise(nameof(IsDirty));
         RefreshFromEngine();
-        Screens.RefreshAll();
+        Screens.RefreshActive();
         RefreshCommands();
         StatusText = "Block 1 copied to block 2 (intermission).";
     }
