@@ -24,7 +24,7 @@ public static class XdgPaths
     public static string ConfigHome => GetBaseDir("XDG_CONFIG_HOME", ".config");
 
     /// <summary>XDG base dir for durable user data.</summary>
-    public static string DataHome => GetBaseDir("XDG_DATA_HOME", ".local/share");
+    public static string DataHome => GetBaseDir("XDG_DATA_HOME", ".local", "share");
 
     /// <summary>XDG base dir for regenerable cache data.</summary>
     public static string CacheHome => GetBaseDir("XDG_CACHE_HOME", ".cache");
@@ -61,14 +61,28 @@ public static class XdgPaths
         return directory;
     }
 
-    private static string GetBaseDir(string variable, string fallbackRelative)
+    /// <param name="fallbackRelative">Fallback segments, joined with
+    /// <see cref="Path.Combine(string[])"/> so the result uses the
+    /// platform separator: a literal ".local/share" kept its slash through
+    /// Path.Combine and produced mixed separators on Windows.</param>
+    private static string GetBaseDir(string variable, params string[] fallbackRelative)
     {
         var value = Environment.GetEnvironmentVariable(variable);
         if (!string.IsNullOrWhiteSpace(value) && Path.IsPathRooted(value))
             return value;
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        return RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
-            ? Path.Combine(profile, "AppData", "Local", fallbackRelative)
-            : Path.Combine(profile, fallbackRelative);
+        var isWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+        var parts = new string[fallbackRelative.Length + (isWindows ? 3 : 1)];
+        parts[0] = profile;
+        var offset = 1;
+        if (isWindows)
+        {
+            parts[1] = "AppData";
+            parts[2] = "Local";
+            offset = 3;
+        }
+
+        fallbackRelative.CopyTo(parts, offset);
+        return Path.Combine(parts);
     }
 }
