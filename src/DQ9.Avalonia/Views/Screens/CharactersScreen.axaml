@@ -49,22 +49,25 @@
         <Border Classes="card">
           <StackPanel>
             <TextBlock Classes="group">Equipment</TextBlock>
+            <!-- PERF: filtered selectors replace eight ComboBoxes whose panel
+                 materialized every row on open (40–280 items each). Typing
+                 filters; a pick selects; typing alone never edits the save. -->
             <TextBlock Classes="lbl">Weapon</TextBlock>
-            <ComboBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Weapons}" SelectedItem="{Binding Weapon}" />
+            <AutoCompleteBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Weapons}" SelectedItem="{Binding Weapon}" MaxDropDownHeight="300" FilterMode="StartsWith" />
             <TextBlock Classes="lbl">Shield</TextBlock>
-            <ComboBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Shields}" SelectedItem="{Binding Shield}" />
+            <AutoCompleteBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Shields}" SelectedItem="{Binding Shield}" MaxDropDownHeight="300" FilterMode="StartsWith" />
             <TextBlock Classes="lbl">Head</TextBlock>
-            <ComboBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Heads}" SelectedItem="{Binding Head}" />
+            <AutoCompleteBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Heads}" SelectedItem="{Binding Head}" MaxDropDownHeight="300" FilterMode="StartsWith" />
             <TextBlock Classes="lbl">Upper body</TextBlock>
-            <ComboBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding UpperBodies}" SelectedItem="{Binding UpperBody}" />
+            <AutoCompleteBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding UpperBodies}" SelectedItem="{Binding UpperBody}" MaxDropDownHeight="300" FilterMode="StartsWith" />
             <TextBlock Classes="lbl">Arms</TextBlock>
-            <ComboBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Arms}" SelectedItem="{Binding Arm}" />
+            <AutoCompleteBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Arms}" SelectedItem="{Binding Arm}" MaxDropDownHeight="300" FilterMode="StartsWith" />
             <TextBlock Classes="lbl">Lower body</TextBlock>
-            <ComboBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding LowerBodies}" SelectedItem="{Binding LowerBody}" />
+            <AutoCompleteBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding LowerBodies}" SelectedItem="{Binding LowerBody}" MaxDropDownHeight="300" FilterMode="StartsWith" />
             <TextBlock Classes="lbl">Shoes</TextBlock>
-            <ComboBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Shoes}" SelectedItem="{Binding Shoe}" />
+            <AutoCompleteBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Shoes}" SelectedItem="{Binding Shoe}" MaxDropDownHeight="300" FilterMode="StartsWith" />
             <TextBlock Classes="lbl">Accessory</TextBlock>
-            <ComboBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Accessories}" SelectedItem="{Binding Accessory}" />
+            <AutoCompleteBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding Accessories}" SelectedItem="{Binding Accessory}" MaxDropDownHeight="300" FilterMode="StartsWith" />
           </StackPanel>
         </Border>
         <Border Classes="card">

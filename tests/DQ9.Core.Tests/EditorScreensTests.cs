@@ -230,7 +230,7 @@ public class EditorScreensTests
         vm.SelectedStore = vm.Stores[0]; // bag
         vm.SelectedSlot = vm.Slots[0];
 
-        var item = vm.AllItems.First(o => o.Item != null);
+        var item = vm.StoreItems.First(o => o.Item != null);
         vm.SelectedItem = item;
         vm.Count = "42";
         Assert.Equal(item.Item.Value, manager.SaveData.ItemData.GetItemData(DQ9_Cheat.GameData.ItemType.Tool, 0).Value);
@@ -245,7 +245,7 @@ public class EditorScreensTests
         vm.Refresh();
         vm.SelectedStore = vm.Stores[0];
         vm.SelectedSlot = vm.Slots[0];
-        vm.SelectedItem = vm.AllItems.First(o => o.Item != null);
+        vm.SelectedItem = vm.StoreItems.First(o => o.Item != null);
 
         vm.Stores[0].Reload();
         Assert.Equal(1, vm.Stores[0].Filled);
@@ -262,9 +262,34 @@ public class EditorScreensTests
         Assert.True(vm.ToolsMode);
         vm.SelectedPartyIndex = 2;
         vm.SelectedSlot = vm.ToolSlots[0];
-        var item = vm.AllItems.First(o => o.Item != null);
+        var item = vm.StoreItems.First(o => o.Item != null);
         vm.SelectedItem = item;
         Assert.Equal(item.Item.Value, manager.SaveData.ItemData.GetTool(2, 0).Value);
+    }
+
+    [Fact]
+    public void ItemsScreen_SelectorExposesOnlyTheCurrentStoresList()
+    {
+        // PERF fix: the item selector must not expose the merged 1,179-item
+        // table — only the selected store's items (tools list in pouch mode).
+        OpenFixture();
+        var vm = new ItemsScreenViewModel();
+        vm.Refresh();
+
+        vm.SelectedStore = vm.Stores[0]; // bag (tools)
+        var bagTotal = vm.StoreItems.Count;
+        Assert.True(bagTotal > 1); // the tool table (plus the "(none)" option)
+        Assert.All(vm.StoreItems.Skip(1),
+            o => Assert.Equal(DQ9_Cheat.GameData.ItemType.Tool, o.Item!.ItemType));
+
+        vm.SelectedStore = vm.Stores[2]; // weapons
+        Assert.All(vm.StoreItems.Skip(1),
+            o => Assert.Equal(DQ9_Cheat.GameData.ItemType.Weapon, o.Item!.ItemType));
+        Assert.NotEqual(bagTotal, vm.StoreItems.Count);
+
+        vm.SelectedStore = null; // tool pouch mode -> tool table again
+        Assert.All(vm.StoreItems.Skip(1),
+            o => Assert.Equal(DQ9_Cheat.GameData.ItemType.Tool, o.Item!.ItemType));
     }
 
     // ---- Quests screen --------------------------------------------------------

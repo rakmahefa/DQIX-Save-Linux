@@ -38,11 +38,11 @@
         <!-- UX-03: 1-based slot identity, matching the list’s #1 numbering. -->
         <TextBlock Classes="readout" Text="{Binding SlotLabel}" />
         <TextBlock Classes="lbl">Item</TextBlock>
-        <ComboBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding AllItems}" SelectedItem="{Binding SelectedItem}">
-          <ComboBox.ItemTemplate>
-            <DataTemplate><TextBlock Text="{Binding Display}" /></DataTemplate>
-          </ComboBox.ItemTemplate>
-        </ComboBox>
+        <!-- PERF: filtered selector over the current store's list only — the
+             old ComboBox materialized all 1,179 item rows of the ten stores. -->
+        <AutoCompleteBox Width="{DynamicResource FieldWideWidth}" ItemsSource="{Binding StoreItems}"
+                        SelectedItem="{Binding SelectedItem}" MaxDropDownHeight="300" FilterMode="StartsWith"
+                        ToolTip.Tip="Type a few letters to filter this store's items, then pick one. Typing alone never edits the save; 'Search…' opens the full regex picker." />
         <Button Content="Search… (full list)" Margin="0,6,0,0" HorizontalAlignment="Left" Click="OnSearchItem"
                 ToolTip.Tip="Opens the searchable picker with the full list for this store." />
         <TextBlock Classes="lbl">Count</TextBlock>

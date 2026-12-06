@@ -116,7 +116,7 @@ public class ValidationTests
         characters.MaxHp = "777";
         items.SelectedStore = items.Stores[0];
         items.SelectedSlot = items.Slots[0];
-        items.SelectedItem = items.AllItems.First(o => o.Item != null);
+        items.SelectedItem = items.StoreItems.First(o => o.Item != null);
         quests.SelectedQuest = quests.Quests[0];
         quests.SelectedState = QuestState.Clear;
         titles.Titles[0].IsHold = true;

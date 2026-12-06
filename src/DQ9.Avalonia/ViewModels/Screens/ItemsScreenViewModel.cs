@@ -37,18 +37,19 @@ public sealed class ItemsScreenViewModel : EditorScreenViewModel
     public ItemsScreenViewModel()
     {
         Stores = new ObservableCollection<StoreRow>(StoreDefs.Select(s => new StoreRow(s.Type, s.Label, s.Count)));
-        var allItems = new ObservableCollection<ItemOption> { ItemOption.None };
-        foreach (var type in StoreDefs.Select(s => s.Type))
-            foreach (var item in ItemDataList.GetList(type, ""))
-                allItems.Add(new ItemOption(item));
-        AllItems = allItems;
+        // PERF: only the current store's item list is materialized (a filtered
+        // selector replaces the old 1,179-entry ComboBox over all ten stores).
+        StoreItems = new ObservableCollection<ItemOption>();
         Slots = new ObservableCollection<ItemSlotRow>();
         SelectedStore = Stores[0];
     }
 
     public ObservableCollection<StoreRow> Stores { get; }
 
-    public ObservableCollection<ItemOption> AllItems { get; }
+    /// <summary>Item options of the current context only: the selected store's
+    /// type, or the tool table in tool-pouch mode. The selector never needs the
+    /// whole 1,179-item table at once.</summary>
+    public ObservableCollection<ItemOption> StoreItems { get; }
 
     public ObservableCollection<ItemSlotRow> Slots { get; }
 
@@ -63,6 +64,7 @@ public sealed class ItemsScreenViewModel : EditorScreenViewModel
             if (!Set(ref _selectedStore, value))
                 return;
             ToolsMode = value == null;
+            ReloadStoreItems();
             if (value != null)
                 LoadStore();
         }
@@ -177,6 +179,17 @@ public sealed class ItemsScreenViewModel : EditorScreenViewModel
         }
     }
 
+    /// <summary>Rebuilds the selector options for the current context: the
+    /// selected store's item table, or the tool table in tool-pouch mode.</summary>
+    private void ReloadStoreItems()
+    {
+        var type = ToolsMode || SelectedStore == null ? ItemType.Tool : SelectedStore.Type;
+        StoreItems.Clear();
+        StoreItems.Add(ItemOption.None);
+        foreach (var item in ItemDataList.GetList(type, ""))
+            StoreItems.Add(new ItemOption(item));
+    }
+
     private void LoadStore()
     {
         if (!EngineGuard.Ready)
@@ -228,7 +241,7 @@ public sealed class ItemsScreenViewModel : EditorScreenViewModel
 
     private ItemOption FindOption(ItemDataBase item)
     {
-        return AllItems.FirstOrDefault(o => o.Item != null && o.Item.Value == item.Value) ?? ItemOption.None;
+        return StoreItems.FirstOrDefault(o => o.Item != null && o.Item.Value == item.Value) ?? ItemOption.None;
     }
 
     private void RefreshSlot(int index)
