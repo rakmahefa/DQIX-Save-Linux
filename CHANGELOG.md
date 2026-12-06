@@ -60,25 +60,37 @@ Causes racines identifiées (classées par impact) :
 Le moteur métier lui-même est rapide : ouverture 0,2 ms, 10 000 lectures
 3,3 ms, 10 000 écritures avec annulation 6 ms, 100 éditions « argent » 0,5 ms.
 
-### Planifié — correctifs d'optimisation
+### Optimisé — correctifs de performance de la navigation
 
-- **Virtualiser les sélecteurs** : remplacer les grandes `ComboBox` par un
-  contrôle filtrant (`AutoCompleteBox`) ou un panneau virtualisé, et
-  n'exposer que la liste du magasin courant (l'onglet Items n'a pas besoin
-  des 1 179 objets à la fois).
-- **Conserver les vues d'onglets** : matérialiser chaque écran une seule fois
-  et le garder en vie (cache de pages) pour que la revisite d'un onglet soit
-  immédiate.
-- **Sélecteur incrémental** : filtrer les lignes existantes au lieu de tout
-  reconstruire à chaque frappe, avec un léger délai (debounce 150–250 ms).
-- **Service de recherche paresseux** : ne construire `SearchDataFileService`
-  qu'à la première visite de l'onglet *Map search* (ou à la génération du
-  cache), en tâche de fond.
-- **`RefreshAll()` ciblé** : rafraîchir uniquement l'écran actif après
-  annuler/rétablir/bloc ; rafraîchir les écrans masqués à leur activation.
-- **Moteur** (optionnel) : index par dictionnaire pour `ItemDataList.GetItem`
-  et lectures/écritures directes (`Unsafe.Read`/`Write`) à la place du
-  marshalling par réflexion — gains importants sur WebAssembly.
+Les six correctifs du plan d'optimisation ont été implémentés, chacun dans un
+commit dédié (vérification : suite de tests portée à 136 tests, harnais
+headless de captures et smoke pipeline verts) :
+
+- **Sélecteurs virtualisés** : les grandes `ComboBox` sont remplacées par des
+  `AutoCompleteBox` filtrantes (sélecteur d'objets de l'onglet Items et les
+  huit sélecteurs d'équipement de Characters), et l'onglet Items n'expose
+  plus que la liste du magasin courant au lieu des 1 179 objets fusionnés
+  (f872e3b).
+- **Vues d'onglets conservées** : cache de pages paresseux — chaque écran
+  est matérialisé une seule fois, à sa première visite, puis gardé en vie
+  (`TabItem` explicites + `LazyView`) ; la revisite d'un onglet ne coûte plus
+  qu'une passe de layout (153ed70).
+- **Sélecteur incrémental** : le sélecteur modal filtre les lignes déjà mises
+  en cache (ajouts/retraits minimaux) au lieu de vider et réajouter ~1 180
+  lignes à chaque frappe, avec un délai anti-rebond de 200 ms côté fenêtre
+  (3367ecc).
+- **Service de recherche paresseux** : la base `SearchDataFileService`
+  (393 216 entrées + 4,7 Mo) est construite une seule fois, en tâche de fond,
+  à la première visite de l'onglet *Map search* (ou à la génération du cache) ;
+  plus aucune construction sur le fil UI (71e80cc).
+- **`RefreshAll()` ciblé** : annuler/rétablir/changement de bloc/copie de bloc
+  ne rafraîchit que l'écran actif ; les écrans masqués, marqués périmés, se
+  rafraîchissent à leur activation (80e5ae8).
+- **Moteur** : index par dictionnaire pour `ItemDataList.GetItem` (recherche
+  O(1) par valeur et par type au lieu d'un parcours linéaire de ~300 entrées)
+  et lectures/écritures directes (`Unsafe.Read`/`Unsafe.Write`) à la place du
+  marshalling par réflexion `Marshal.PtrToStructure`/`StructureToPtr` — gains
+  importants sur WebAssembly (7b7fdf0).
 
 ## [0.7.0] - 2026-12-06
 
