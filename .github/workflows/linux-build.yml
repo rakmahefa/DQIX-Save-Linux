@@ -367,7 +367,9 @@ jobs:
       - name: Package browser bundle
         shell: bash
         run: |
-          wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
+          wwwroot="$(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null | head -1 | xargs -r dirname)"
+          echo "Packaging from: $wwwroot"
+          if [ -z "$wwwroot" ] || [ ! -d "$wwwroot" ]; then echo "ERROR: no publish output"; exit 1; fi
           tar -czf DQ9.Avalonia-browser-wasm.tar.gz -C "$wwwroot" .
           sha256sum DQ9.Avalonia-browser-wasm.tar.gz > DQ9.Avalonia-browser-wasm.tar.gz.sha256
 
