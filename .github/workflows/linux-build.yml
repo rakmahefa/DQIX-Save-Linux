@@ -34,7 +34,10 @@ jobs:
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          # Exact 10.0.1xx band, as required by the root global.json, so SDK
+          # resolution can never fall through to the newer .NET SDK
+          # preinstalled on the runners.
+          dotnet-version: 10.0.100
           cache: true
           cache-dependency-path: DQCheat.Patched.0.7.csproj
 
@@ -100,7 +103,10 @@ jobs:
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          # Exact 10.0.1xx band, as required by the root global.json, so SDK
+          # resolution can never fall through to the newer .NET SDK
+          # preinstalled on the runners.
+          dotnet-version: 10.0.100
           cache: true
           cache-dependency-path: |
             src/DQ9.Core/DQ9.Core.csproj
@@ -177,7 +183,10 @@ jobs:
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          # Exact 10.0.1xx band, as required by the root global.json, so SDK
+          # resolution can never fall through to the newer .NET SDK
+          # preinstalled on the runners.
+          dotnet-version: 10.0.100
           cache: true
           cache-dependency-path: |
             src/DQ9.Core/DQ9.Core.csproj
@@ -271,7 +280,10 @@ jobs:
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          # Exact 10.0.1xx band, as required by the root global.json, so SDK
+          # resolution can never fall through to the newer .NET SDK
+          # preinstalled on the runners.
+          dotnet-version: 10.0.100
           cache: true
           cache-dependency-path: src/DQ9.Avalonia/DQ9.Avalonia.csproj
 
@@ -324,10 +336,15 @@ jobs:
       - name: Set up .NET 10 SDK
         uses: actions/setup-dotnet@v6
         with:
-          # Pin to the 10.0.1xx feature band: its sdk-manifests ship the
-          # emscripten workload, which WasmBuildNative=true needs. Newer
-          # feature bands (10.0.4xx) have no emscripten manifest, so the
-          # native link step fails with NETSDK1147.
+          # The NETSDK1147 "wasm-tools-net10" failure was NOT about feature
+          # bands: ubuntu-latest preinstalls the .NET 11 SDK, and without a
+          # global.json the newest installed SDK wins, so this very pin was
+          # silently ignored and net10.0-browser was built with SDK 11
+          # (which needs the separate wasm-tools-net10 workload). The root
+          # global.json now pins the 10.0.x SDK for every command; the exact
+          # version below only guarantees it is actually installed. The
+          # wasm-tools workload (emscripten included) installs fine on any
+          # 10.0 feature band, 10.0.4xx included.
           dotnet-version: 10.0.100
           cache: false
 
@@ -335,12 +352,16 @@ jobs:
         run: dotnet workload install wasm-tools
 
       - name: Publish browser head (browser-wasm)
-        run: >
-          dotnet publish src/DQ9.Avalonia.Browser/DQ9.Avalonia.Browser.csproj
-          --configuration Release
-          -p:ContinuousIntegrationBuild=true
-          -p:WasmBuildNative=true
-          2>&1 | tee browser-build.log
+        shell: bash
+        run: |
+          # pipefail: the previous `| tee` pipeline masked the publish exit
+          # code, so NETSDK1147 failures left green checks behind and an
+          # empty Pages site got deployed.
+          set -euo pipefail
+          dotnet publish src/DQ9.Avalonia.Browser/DQ9.Avalonia.Browser.csproj \
+            --configuration Release \
+            -p:ContinuousIntegrationBuild=true \
+            -p:WasmBuildNative=true 2>&1 | tee browser-build.log
         # Capture the log even if the step fails so the cause is readable.
       - name: Upload browser build log
         if: always()
@@ -353,40 +374,43 @@ jobs:
       - name: Verify the WebAssembly bundle
         shell: bash
         run: |
-          set +e
+          set -euo pipefail
           wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
-          echo "Searching for publish output..."
-          find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null
-          resolved="$(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null | head -1)"
-          echo "found index.html: $resolved"
-          if [ -n "$resolved" ]; then wwwroot="$(dirname "$resolved")"; fi
-          echo "resolved wwwroot: $wwwroot"
-          if [ ! -d "$wwwroot" ]; then echo "NO wwwroot dir"; exit 0; fi
-          echo "top-level: $(ls "$wwwroot" 2>/dev/null | tr '\n' ' ')"
-          echo "dotnet.*.js: $(find "$wwwroot/_framework" -maxdepth 1 -name 'dotnet.*.js' 2>/dev/null | tr '\n' ' ')"
-          echo "wasm count: $(find "$wwwroot/_framework" -maxdepth 1 -name '*.wasm' 2>/dev/null | wc -l)"
-          du -sh "$wwwroot" 2>/dev/null
-          exit 0
+          if [ ! -f "$wwwroot/index.html" ]; then
+            found="$(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null || true)"
+            first="${found%%$'\n'*}"
+            if [ -n "$first" ]; then wwwroot="$(dirname "$first")"; fi
+          fi
+          if [ ! -f "$wwwroot/index.html" ]; then
+            echo "::error::no index.html in the publish output - the wasm build produced no site"
+            exit 1
+          fi
+          echo "wwwroot: $wwwroot"
+          echo "top-level: $(ls "$wwwroot" | tr '\n' ' ')"
+          n_wasm="$(find "$wwwroot/_framework" -maxdepth 1 -name '*.wasm' 2>/dev/null | wc -l)"
+          echo "wasm files: $n_wasm"
+          if [ "$n_wasm" -lt 1 ]; then
+            echo "::error::no WebAssembly binaries under _framework/"
+            exit 1
+          fi
+          du -sh "$wwwroot"
 
       - name: Package browser bundle
         shell: bash
         run: |
-          set +e
+          set -euo pipefail
           wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
-          if [ ! -d "$wwwroot" ]; then
-            wwwroot=""
-            while IFS= read -r f; do wwwroot="$(dirname "$f")"; break; done < <(find src/DQ9.Avalonia.Browser/bin -name 'index.html' 2>/dev/null)
+          if [ ! -f "$wwwroot/index.html" ]; then
+            found="$(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null || true)"
+            first="${found%%$'\n'*}"
+            if [ -n "$first" ]; then wwwroot="$(dirname "$first")"; fi
           fi
-          echo "wwwroot=$wwwroot"
-          if [ -n "$wwwroot" ] && [ -d "$wwwroot" ]; then
-            (cd "$wwwroot" && tar -czf "$OLDPWD/DQ9.Avalonia-browser-wasm.tar.gz" .) && echo "tar ok" || echo "tar failed"
-          else
-            echo "no wwwroot found"
+          if [ ! -f "$wwwroot/index.html" ]; then
+            echo "::error::no wwwroot to package"
+            exit 1
           fi
-          if [ -f DQ9.Avalonia-browser-wasm.tar.gz ]; then
-            sha256sum DQ9.Avalonia-browser-wasm.tar.gz > DQ9.Avalonia-browser-wasm.tar.gz.sha256
-          fi
-          exit 0
+          (cd "$wwwroot" && tar -czf "$OLDPWD/DQ9.Avalonia-browser-wasm.tar.gz" .)
+          sha256sum DQ9.Avalonia-browser-wasm.tar.gz > DQ9.Avalonia-browser-wasm.tar.gz.sha256
 
       - name: Upload browser build
         uses: actions/upload-artifact@v7
@@ -395,29 +419,30 @@ jobs:
           path: |
             DQ9.Avalonia-browser-wasm.tar.gz
             DQ9.Avalonia-browser-wasm.tar.gz.sha256
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
       - name: Prepare Pages site
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
-          set +e
+          set -euo pipefail
           wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
-          if [ ! -d "$wwwroot" ]; then
-            while IFS= read -r f; do wwwroot="$(dirname "$f")"; break; done < <(find src/DQ9.Avalonia.Browser/bin -name 'index.html' 2>/dev/null)
+          if [ ! -f "$wwwroot/index.html" ]; then
+            found="$(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null || true)"
+            first="${found%%$'\n'*}"
+            if [ -n "$first" ]; then wwwroot="$(dirname "$first")"; fi
           fi
-          echo "wwwroot=$wwwroot"
-          echo "exists: $([ -d "$wwwroot" ] && echo yes || echo no)"
-          mkdir -p site
-          cp -a "$wwwroot"/. site/ 2>&1
-          echo "cp exit: $?"
+          if [ ! -f "$wwwroot/index.html" ]; then
+            echo "::error::refusing to deploy an empty Pages site"
+            exit 1
+          fi
+          rm -rf site && mkdir -p site
+          cp -a "$wwwroot"/. site/
           touch site/.nojekyll
-          echo "index.html: $([ -s site/index.html ] && echo OK || echo MISSING)"
-          echo "main.js: $([ -s site/main.js ] && echo OK || echo MISSING)"
-          echo "avalonia.js: $([ -s site/_framework/avalonia.js ] && echo OK || echo MISSING)"
-          ls site/_framework 2>/dev/null | grep -i avalonia
-          du -sh site 2>/dev/null
-          exit 0
+          # Hard requirements: never deploy a broken site again.
+          test -s site/main.js
+          test -s site/_framework/avalonia.js
+          echo "site ready: $(du -sh site)"
 
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
