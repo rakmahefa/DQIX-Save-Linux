@@ -1,0 +1,24 @@
+/* Splash shown while the .NET WebAssembly runtime boots. Avalonia replaces
+   the #out content once the application window is created. */
+.dq9-splash {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    align-items: center;
+    justify-content: center;
+    font-family: system-ui, sans-serif;
+    background: #1b2a4e;
+    color: #ffffff;
+}
+
+.dq9-splash-title {
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.dq9-splash-status {
+    font-size: 0.95rem;
+    opacity: 0.8;
+}

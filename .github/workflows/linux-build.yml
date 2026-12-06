@@ -1,12 +1,12 @@
-name: CI - Windows cross-build and native Linux
+name: CI - Windows, native Linux and browser builds
 
 on:
   push:
     branches:
-      - master
+      - main
   pull_request:
     branches:
-      - master
+      - main
   workflow_dispatch:
 
 permissions:
@@ -286,5 +286,61 @@ jobs:
             dist/dq9-save-editor-*.AppImage
             dist/dq9-save-editor-*.AppImage.zsync
             dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+  browser:
+    name: Browser (WebAssembly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: |
+            src/DQ9.Core/DQ9.Core.csproj
+            src/DQ9.Avalonia.Browser/DQ9.Avalonia.Browser.csproj
+
+      - name: Install wasm-tools workload
+        run: dotnet workload install wasm-tools
+
+      - name: Publish browser head (browser-wasm)
+        run: >
+          dotnet publish src/DQ9.Avalonia.Browser/DQ9.Avalonia.Browser.csproj
+          --configuration Release
+          -p:ContinuousIntegrationBuild=true
+
+      - name: Verify the WebAssembly bundle
+        shell: bash
+        run: |
+          wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
+          test -s "$wwwroot/index.html"
+          test -s "$wwwroot/main.js"
+          test -s "$wwwroot/_framework/dotnet.js"
+          test -s "$wwwroot/_framework/avalonia.js"
+          test "$(find "$wwwroot/_framework" -name '*.wasm' | wc -l)" -ge 10
+          echo "framework files: $(find "$wwwroot/_framework" -maxdepth 1 -type f | wc -l)"
+          du -sh "$wwwroot"
+
+      - name: Package browser bundle
+        shell: bash
+        run: |
+          wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
+          tar -czf DQ9.Avalonia-browser-wasm.tar.gz -C "$wwwroot" .
+          sha256sum DQ9.Avalonia-browser-wasm.tar.gz > DQ9.Avalonia-browser-wasm.tar.gz.sha256
+
+      - name: Upload browser build
+        uses: actions/upload-artifact@v7
+        with:
+          name: DQ9.Avalonia-browser-wasm
+          path: |
+            DQ9.Avalonia-browser-wasm.tar.gz
+            DQ9.Avalonia-browser-wasm.tar.gz.sha256
           if-no-files-found: error
           retention-days: 14

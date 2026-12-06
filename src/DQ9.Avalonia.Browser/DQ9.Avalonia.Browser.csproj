@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-browser</TargetFramework>
+    <!-- Same assembly identity as the desktop head so avares:// URIs
+         (/App.axaml, /Assets/..., /Views/...) resolve unchanged. -->
+    <AssemblyName>DQ9.Avalonia</AssemblyName>
+    <RootNamespace>DQ9.Avalonia</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Browser" Version="12.1.5" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.5" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The UI (views, view-models, styles) is shared with the desktop head:
+         linked sources keep a single copy in the repository. Only the
+         desktop entry point and the headless smoke harness are excluded. -->
+    <Compile Include="../DQ9.Avalonia/**/*.cs"
+             Exclude="../DQ9.Avalonia/Program.cs;../DQ9.Avalonia/Infrastructure/SmokeRunner.cs;../DQ9.Avalonia/obj/**;../DQ9.Avalonia/bin/**"
+             Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaXaml Include="../DQ9.Avalonia/**/*.axaml"
+                  Exclude="../DQ9.Avalonia/obj/**;../DQ9.Avalonia/bin/**"
+                  Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaResource Include="../DQ9.Avalonia/Assets/**"
+                      Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DQ9.Core\DQ9.Core.csproj" />
+  </ItemGroup>
+
+</Project>

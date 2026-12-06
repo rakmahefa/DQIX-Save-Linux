@@ -21,6 +21,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         _viewModel = new MainViewModel(PickOpenFileAsync, PickSaveFileAsync, ConfirmDiscardEditsAsync);
         _viewModel.ExitRequested += () => Close();
+        // Keep the hosted shell in sync with the window data context: the
+        // smoke harness replaces DataContext after construction.
+        DataContextChanged += (_, _) => Root.DataContext = DataContext;
         DataContext = _viewModel;
     }
 
