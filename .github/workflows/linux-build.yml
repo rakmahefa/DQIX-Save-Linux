@@ -370,19 +370,17 @@ jobs:
           echo "=== bin tree ==="
           find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null
           set +e
-          found=""
-          while IFS= read -r line; do found="$line"; break; done < <(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null)
-          wwwroot=""
-          if [ -n "$found" ]; then wwwroot="$(dirname "$found")"; fi
-          echo "found=$found"
+          wwwroot="src/DQ9.Avalonia.Browser/bin/Release/net10.0-browser/publish/wwwroot"
+          echo "checking $wwwroot"
+          if [ ! -d "$wwwroot" ]; then
+            echo "primary path missing, searching..."
+            wwwroot=""
+            for f in $(find src/DQ9.Avalonia.Browser/bin -name 'index.html' 2>/dev/null); do wwwroot="$(dirname "$f")"; break; done
+          fi
           echo "wwwroot=$wwwroot"
-          echo "dir exists: $([ -d "$wwwroot" ] && echo yes || echo no)"
           if [ -z "$wwwroot" ] || [ ! -d "$wwwroot" ]; then echo "ERROR: no publish output found"; exit 0; fi
-          tar -czf DQ9.Avalonia-browser-wasm.tar.gz -C "$wwwroot" .
-          echo "tar exit: $?"
-          sha256sum DQ9.Avalonia-browser-wasm.tar.gz > DQ9.Avalonia-browser-wasm.tar.gz.sha256
-          echo "sha256 exit: $?"
-          ls -la DQ9.Avalonia-browser-wasm.tar.gz
+          tar -czf DQ9.Avalonia-browser-wasm.tar.gz -C "$wwwroot" . || echo "tar failed"
+          sha256sum DQ9.Avalonia-browser-wasm.tar.gz > DQ9.Avalonia-browser-wasm.tar.gz.sha256 || echo "sha256 failed"
           exit 0
 
       - name: Upload browser build
