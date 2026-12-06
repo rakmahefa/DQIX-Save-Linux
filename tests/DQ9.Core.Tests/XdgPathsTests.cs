@@ -7,8 +7,10 @@ namespace DQ9.Core.Tests;
 
 /// <summary>
 /// P2 tests for the portable path service: XDG variables honoured when set,
-/// documented fallbacks otherwise, isolated from the developer machine by
-/// pointing HOME at a temporary directory.
+/// documented fallbacks otherwise. On Unix the fallback root is the profile,
+/// which HOME points at a temporary directory here; Windows reads the profile
+/// from the OS (HOME is ignored), so the expected root is computed per
+/// platform instead of assuming the override applies everywhere.
 /// </summary>
 public class XdgPathsTests : IDisposable
 {
@@ -19,6 +21,22 @@ public class XdgPathsTests : IDisposable
         _home = Path.Combine(Path.GetTempPath(), "dq9-xdg-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_home);
         Environment.SetEnvironmentVariable("HOME", _home);
+    }
+
+    /// <summary>
+    /// Root the service falls back to when no XDG variable is set: the user
+    /// profile, with the AppData\Local layer Windows adds. On Unix this is the
+    /// HOME override set by the constructor; on Windows it is the real profile.
+    /// </summary>
+    private static string FallbackRoot
+    {
+        get
+        {
+            var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return OperatingSystem.IsWindows()
+                ? Path.Combine(profile, "AppData", "Local")
+                : profile;
+        }
     }
 
     public void Dispose()
@@ -35,16 +53,16 @@ public class XdgPathsTests : IDisposable
         Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", null);
         Environment.SetEnvironmentVariable("XDG_DATA_HOME", null);
         Environment.SetEnvironmentVariable("XDG_CACHE_HOME", null);
-        Assert.Equal(Path.Combine(_home, ".config"), XdgPaths.ConfigHome);
-        Assert.Equal(Path.Combine(_home, ".local", "share"), XdgPaths.DataHome);
-        Assert.Equal(Path.Combine(_home, ".cache"), XdgPaths.CacheHome);
+        Assert.Equal(Path.Combine(FallbackRoot, ".config"), XdgPaths.ConfigHome);
+        Assert.Equal(Path.Combine(FallbackRoot, ".local", "share"), XdgPaths.DataHome);
+        Assert.Equal(Path.Combine(FallbackRoot, ".cache"), XdgPaths.CacheHome);
     }
 
     [Fact]
     public void EmptyVariables_FallBackLikeUnset()
     {
         Environment.SetEnvironmentVariable("XDG_CACHE_HOME", "");
-        Assert.Equal(Path.Combine(_home, ".cache"), XdgPaths.CacheHome);
+        Assert.Equal(Path.Combine(FallbackRoot, ".cache"), XdgPaths.CacheHome);
     }
 
     [Fact]
@@ -62,7 +80,7 @@ public class XdgPathsTests : IDisposable
         // The XDG spec requires an absolute path; a relative value must be
         // treated as unset.
         Environment.SetEnvironmentVariable("XDG_CACHE_HOME", "relative/cache");
-        Assert.Equal(Path.Combine(_home, ".cache"), XdgPaths.CacheHome);
+        Assert.Equal(Path.Combine(FallbackRoot, ".cache"), XdgPaths.CacheHome);
     }
 
     [Fact]
@@ -70,7 +88,7 @@ public class XdgPathsTests : IDisposable
     {
         Environment.SetEnvironmentVariable("XDG_CACHE_HOME", null);
         var path = XdgPaths.GetCacheFilePath("MapSearch.dat");
-        Assert.Equal(Path.Combine(_home, ".cache", XdgPaths.AppFolder, "MapSearch.dat"), path);
+        Assert.Equal(Path.Combine(FallbackRoot, ".cache", XdgPaths.AppFolder, "MapSearch.dat"), path);
     }
 
     [Fact]

@@ -128,10 +128,20 @@ jobs:
           "PE header OK (MZ)"
 
       - name: Run Core reference tests on Windows
-        run: >
-          dotnet test tests/DQ9.Core.Tests/DQ9.Core.Tests.csproj
-          --configuration Release
-          --logger "console;verbosity=normal"
+        shell: pwsh
+        run: |
+          $log = "windows-tests.log"
+          dotnet test tests/DQ9.Core.Tests/DQ9.Core.Tests.csproj `
+            --configuration Release --logger "console;verbosity=normal" 2>&1 |
+            Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) {
+            # Surface failing test names as annotations: job logs need admin
+            # rights, annotations are readable on a public repository.
+            Select-String -Path $log -Pattern '^\s+Failed\s+\S+' | ForEach-Object {
+              Write-Host ("::error title=Failing test::" + $_.Line.Trim())
+            }
+            exit 1
+          }
 
       - name: Package zip
         shell: pwsh
