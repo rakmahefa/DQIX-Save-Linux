@@ -374,11 +374,15 @@ jobs:
           while IFS= read -r line; do found="$line"; break; done < <(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null)
           wwwroot=""
           if [ -n "$found" ]; then wwwroot="$(dirname "$found")"; fi
-          set -e
-          echo "Packaging from: $wwwroot"
+          echo "found=$found"
+          echo "wwwroot=$wwwroot"
+          echo "dir exists: $([ -d "$wwwroot" ] && echo yes || echo no)"
           if [ -z "$wwwroot" ] || [ ! -d "$wwwroot" ]; then echo "ERROR: no publish output found"; exit 0; fi
           tar -czf DQ9.Avalonia-browser-wasm.tar.gz -C "$wwwroot" .
+          echo "tar exit: $?"
           sha256sum DQ9.Avalonia-browser-wasm.tar.gz > DQ9.Avalonia-browser-wasm.tar.gz.sha256
+          echo "sha256 exit: $?"
+          ls -la DQ9.Avalonia-browser-wasm.tar.gz
           exit 0
 
       - name: Upload browser build
