@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using DQ9.Avalonia.Infrastructure;
 using DQ9_Cheat.DataManager;
 using DQ9_Cheat.GameData;
 
@@ -16,6 +17,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly Func<Task<string?>> _pickOpenFile;
     private readonly Func<Task<string?>> _pickSaveFile;
     private readonly Func<Task<bool>>? _confirmDiscardEdits;
+    private readonly ISaveFileStore _store;
     private string? _filePath;
     private bool _isBlock1Checked = true;
     private string _title = "Dragon Quest IX Save Data Editor (Avalonia)";
@@ -29,12 +31,16 @@ public sealed class MainViewModel : ObservableObject
     private string _medalText = "–";
     private string _blockInfoText = string.Empty;
 
+    /// <param name="store">Document storage; the file system by default. The
+    /// browser head passes an in-memory store because the page cannot write
+    /// back to the picked file.</param>
     public MainViewModel(Func<Task<string?>> pickOpenFile, Func<Task<string?>> pickSaveFile,
-        Func<Task<bool>>? confirmDiscardEdits = null)
+        Func<Task<bool>>? confirmDiscardEdits = null, ISaveFileStore? store = null)
     {
         _pickOpenFile = pickOpenFile;
         _pickSaveFile = pickSaveFile;
         _confirmDiscardEdits = confirmDiscardEdits;
+        _store = store ?? FileSystemSaveFileStore.Instance;
         SaveDataManager.Instance.UndoRedoMgr.SavedIndexChanged += OnSavedIndexChanged;
         // UX-01: screen input-validation warnings land in the status bar.
         ScreenStatus.Reported += OnScreenStatus;
@@ -184,7 +190,7 @@ public sealed class MainViewModel : ObservableObject
     {
         try
         {
-            using var input = new FileStream(path, FileMode.Open, FileAccess.Read);
+            using var input = new MemoryStream(_store.Read(path), writable: false);
             using var reader = new BinaryReader(input);
             var headerLength = SaveDataManager.Instance.CheckFile(reader);
             if (headerLength < 0)
@@ -207,7 +213,7 @@ public sealed class MainViewModel : ObservableObject
         _isBlock1Checked = true;
         HasError = false;
         HasWarning = false;
-        StatusText = $"Loaded '{Path.GetFileName(path)}'.";
+        StatusText = $"Loaded '{_store.GetFileName(path)}'.";
         Raise(nameof(HasOpenFile));
         Raise(nameof(IsBlock1Checked));
         Raise(nameof(IsBlock2Checked));
@@ -241,9 +247,10 @@ public sealed class MainViewModel : ObservableObject
     {
         try
         {
-            using var output = new FileStream(path, FileMode.Create, FileAccess.Write);
-            using var writer = new BinaryWriter(output);
-            SaveDataManager.Instance.WriteData(writer);
+            var buffer = new MemoryStream();
+            using (var writer = new BinaryWriter(buffer, System.Text.Encoding.UTF8, leaveOpen: true))
+                SaveDataManager.Instance.WriteData(writer);
+            _store.Write(path, buffer.ToArray());
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
         {
@@ -255,7 +262,7 @@ public sealed class MainViewModel : ObservableObject
         HasWarning = false;
         RefreshTitle();
         Raise(nameof(IsDirty));
-        StatusText = $"Saved '{Path.GetFileName(path)}'.";
+        StatusText = $"Saved '{_store.GetFileName(path)}'.";
         return true;
     }
 
