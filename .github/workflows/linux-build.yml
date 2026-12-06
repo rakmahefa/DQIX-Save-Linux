@@ -369,8 +369,6 @@ jobs:
         run: |
           echo "=== bin tree ==="
           find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null
-          echo "=== ls bin ==="
-          ls -R src/DQ9.Avalonia.Browser/bin 2>/dev/null | head -40
           wwwroot="$(find src/DQ9.Avalonia.Browser/bin -type f -name 'index.html' 2>/dev/null | head -1 | xargs -r dirname)"
           echo "Packaging from: $wwwroot"
           if [ -z "$wwwroot" ] || [ ! -d "$wwwroot" ]; then echo "ERROR: no publish output found"; exit 0; fi
