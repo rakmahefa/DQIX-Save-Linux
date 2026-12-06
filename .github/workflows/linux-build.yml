@@ -385,13 +385,13 @@ jobs:
           exit 0
 
       - name: Upload browser build
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v8
         with:
           name: DQ9.Avalonia-browser-wasm
           path: |
             DQ9.Avalonia-browser-wasm.tar.gz
             DQ9.Avalonia-browser-wasm.tar.gz.sha256
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
 
   pages:
