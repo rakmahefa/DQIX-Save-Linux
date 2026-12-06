@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using DQ9.Avalonia.ViewModels.Screens;
 using DQ9_Cheat.DataManager;
 using DQ9_Cheat.GameData;
@@ -411,5 +412,84 @@ public class TreasureMapTests
         Assert.Equal(JS_Framework.ProgressState.Complete, reports[^1].State);
         Assert.True(File.Exists(path));
         Directory.Delete(dir, true);
+    }
+
+    // ---- PERF: the search service is built lazily, off the UI thread -------
+
+    [Fact]
+    public void SearchScreen_RefreshNeverConstructsTheSearchService()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "dq9-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var built = 0;
+            var vm = new SearchScreenViewModel(() => { built++; return CreateService(Path.Combine(dir, "refresh.dat")); });
+            // the screen refreshes on open / undo / redo / block switch — none
+            // of them may build the 393,216-entry database
+            vm.Refresh();
+            vm.Refresh();
+            Assert.Equal(0, built);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public async Task SearchScreen_EnsureServiceBuildsOnceAndLoadsTheCache()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "dq9-tests", Guid.NewGuid().ToString("N"));
+        var path = WriteCacheFile(dir);
+        var built = 0;
+        var vm = new SearchScreenViewModel(() =>
+        {
+            built++;
+            var service = new SearchDataFileService(1, path);
+            service.LoadCache();
+            return service;
+        });
+        try
+        {
+            await vm.EnsureServiceAsync();
+            await vm.EnsureServiceAsync(); // idempotent: a single shared task
+            Assert.Equal(1, built);
+            Assert.Equal(path, vm.CachePath);
+            Assert.StartsWith("Cache loaded", vm.Status);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact]
+    public void SearchScreen_SearchWithoutServiceKicksPreparationInsteadOfBlocking()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "dq9-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var built = 0;
+            // the background construction is parked for a moment so the
+            // synchronous assertions below are deterministic
+            var vm = new SearchScreenViewModel(() =>
+            {
+                Thread.Sleep(2000);
+                built++;
+                return CreateService(Path.Combine(dir, "kick.dat"));
+            });
+            vm.Search();
+            // no synchronous construction on the caller (UI) thread; the
+            // status tells the user the database is being prepared
+            Assert.Equal(0, built);
+            Assert.Contains("map search database", vm.Status);
+            Assert.Contains("Preparing", vm.Status);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
     }
 }

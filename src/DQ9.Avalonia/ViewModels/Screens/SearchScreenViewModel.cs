@@ -19,6 +19,7 @@ public sealed class SearchScreenViewModel : EditorScreenViewModel
 {
     private readonly Func<SearchDataFileService> _serviceFactory;
     private SearchDataFileService? _service;
+    private Task? _ensureTask;
     private CancellationTokenSource? _generationCts;
     private string _status = "Cache not loaded.";
     private int _progressPercent;
@@ -299,14 +300,50 @@ public sealed class SearchScreenViewModel : EditorScreenViewModel
 
     public void LoadOrPrepareService()
     {
-        _service = _serviceFactory();
-        CachePath = _service.CacheFilePath;
-        if (_service.CacheFileExists && _service.CacheFileHasValidSize)
+        _service ??= _serviceFactory();
+        LoadServiceStatus();
+    }
+
+    /// <summary>PERF: builds the search service off the UI thread the first
+    /// time the Map search tab is visited, then loads the cache status.
+    /// Repeated calls are a single shared task — the service is built once.</summary>
+    public Task EnsureServiceAsync()
+    {
+        if (_service != null)
+            return Task.CompletedTask;
+        return _ensureTask ??= EnsureServiceCoreAsync();
+    }
+
+    private async Task EnsureServiceCoreAsync()
+    {
+        Status = "Preparing map search database…";
+        try
+        {
+            // 393,216 SearchDungeonData entries + a 4.7 MB buffer: built on a
+            // background thread, never on the UI thread.
+            _service = await Task.Run(() => _serviceFactory());
+            await Task.Run(LoadServiceStatus);
+        }
+        catch (Exception ex)
+        {
+            // let a later visit retry the preparation
+            _ensureTask = null;
+            Status = "Map search preparation failed: " + ex.Message;
+        }
+    }
+
+    /// <summary>Reads the cache-file state of the built service into the
+    /// status bar (loading the file when it is present and size-valid).</summary>
+    private void LoadServiceStatus()
+    {
+        var service = _service!;
+        CachePath = service.CacheFilePath;
+        if (service.CacheFileExists && service.CacheFileHasValidSize)
         {
             try
             {
-                _service.LoadCache();
-                Status = $"Cache loaded: {_service.TotalCount:N0} entries ({CachePath}).";
+                service.LoadCache();
+                Status = $"Cache loaded: {service.TotalCount:N0} entries ({CachePath}).";
                 return;
             }
             catch (InvalidDataException ex)
@@ -316,18 +353,18 @@ public sealed class SearchScreenViewModel : EditorScreenViewModel
             }
         }
 
-        Status = _service.CacheFileExists
+        Status = service.CacheFileExists
             ? $"Cache file has an unexpected size; delete it and regenerate ({CachePath})."
             : $"No cache file at {CachePath}; click \"Generate cache\" first.";
     }
 
-    /// <summary>Generates the cache in the background, reporting progress.</summary>
+    /// <summary>Generates the cache in the background, reporting progress.
+    /// The search service (393,216 entries) is built on the background task
+    /// too — the UI thread is never blocked by a construction.</summary>
     public Task GenerateCacheAsync()
     {
         if (IsGenerating)
             return Task.CompletedTask;
-        _service ??= _serviceFactory();
-        CachePath = _service.CacheFilePath;
         _generationCts = new CancellationTokenSource();
         var progress = new Progress<SearchProgress>(p =>
         {
@@ -338,10 +375,12 @@ public sealed class SearchScreenViewModel : EditorScreenViewModel
         _isBusy = true;
         Raise(nameof(IsBusy));
         Raise(nameof(IsNotBusy));
-        var service = _service;
         var token = _generationCts.Token;
         return Task.Run(() =>
         {
+            _service ??= _serviceFactory();
+            CachePath = _service.CacheFilePath;
+            var service = _service;
             try
             {
                 service.CreateCache(progress, token);
@@ -377,9 +416,11 @@ public sealed class SearchScreenViewModel : EditorScreenViewModel
     {
         if (_service == null)
         {
-            LoadOrPrepareService();
-            if (_service == null || !_service.CacheFileExists || !_service.CacheFileHasValidSize)
-                return;
+            // PERF: never build the search database on the UI thread — kick
+            // the background preparation and let the user retry right after.
+            Status = "Preparing the map search database — try again in a moment.";
+            EnsureServiceAsync();
+            return;
         }
 
         var service = _service;
@@ -423,9 +464,11 @@ public sealed class SearchScreenViewModel : EditorScreenViewModel
 
     protected override void OnRefresh()
     {
-        // the search screen has no per-block state; refresh the cache status only
-        if (_service == null)
-            LoadOrPrepareService();
+        // PERF: a refresh must never construct the search service — the first
+        // RefreshAll (right after opening a file) used to build 393,216
+        // SearchDungeonData entries + a 4.7 MB buffer on the UI thread even
+        // when the user never opens this tab. The service is built lazily on
+        // the first visit (EnsureServiceAsync, background task).
     }
 }
 
