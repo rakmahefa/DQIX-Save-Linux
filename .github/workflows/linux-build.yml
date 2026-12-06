@@ -138,7 +138,7 @@ jobs:
             # Surface failing test names as annotations: job logs need admin
             # rights, annotations are readable on a public repository.
             Write-Host ("::error title=Test environment::HOME=" + $env:HOME + " USERPROFILE=" + $env:USERPROFILE + " profile=" + [Environment]::GetFolderPath("UserProfile"))
-            Select-String -Path $log -Pattern '^\s+Failed\s+\S+|^\s+Error Message:|^\s+Expected:|^\s+Actual:|^\s+Assert\.' |
+            Select-String -Path $log -Pattern '^\s+Failed\s+\S+|^\s+Error Message:|^\s*Expected:|^\s*Actual:|^\s+Assert\.' |
               ForEach-Object { Write-Host ("::error title=Failing test::" + $_.Line.Trim()) }
             exit 1
           }

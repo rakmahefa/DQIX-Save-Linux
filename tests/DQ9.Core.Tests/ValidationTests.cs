@@ -12,6 +12,7 @@ namespace DQ9.Core.Tests;
 /// bytes change, the CRCs are repaired and a save/reload round-trip is
 /// byte-for-byte stable. Also covers the XDG path contract.
 /// </summary>
+[Collection(EnvironmentCollection.Name)]
 public class ValidationTests
 {
     private static SaveDataManager OpenFixture()

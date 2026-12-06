@@ -12,6 +12,7 @@ namespace DQ9.Core.Tests;
 /// from the OS (HOME is ignored), so the expected root is computed per
 /// platform instead of assuming the override applies everywhere.
 /// </summary>
+[Collection(EnvironmentCollection.Name)]
 public class XdgPathsTests : IDisposable
 {
     private readonly string _home;
