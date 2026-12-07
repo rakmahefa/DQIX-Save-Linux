@@ -1,0 +1,20 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DQ9.Avalonia.Views.PathEntryDialog"
+        x:CompileBindings="False"
+        Title="{Binding Title}"
+        Width="480" MinHeight="150" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False" ShowInTaskbar="False"
+        Topmost="True">
+
+  <StackPanel Margin="16" Spacing="12">
+    <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="14" />
+    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+    <TextBox Name="PathBox" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+      <Button Name="ConfirmButton" MinWidth="88" MinHeight="30" IsDefault="True" />
+      <Button Name="CancelButton" Content="Cancel" MinWidth="88" MinHeight="30" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

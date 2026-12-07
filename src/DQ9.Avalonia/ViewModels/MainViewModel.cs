@@ -167,12 +167,23 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>Opens through the file-picker dialog. A dirty session is
-    /// guarded by a Save / Discard / Cancel dialog (UX-04).</summary>
+    /// guarded by a Save / Discard / Cancel dialog (UX-04). Picker failures
+    /// surface as status-bar errors instead of dying inside the async
+    /// command (the browser head talks JS interop for the same call).</summary>
     public async Task OpenAsync()
     {
         if (!await ConfirmDiscardEditsAsync())
             return;
-        var path = await _pickOpenFile();
+        string? path;
+        try
+        {
+            path = await _pickOpenFile();
+        }
+        catch (Exception ex)
+        {
+            ReportError($"The file picker failed: {ex.Message}");
+            return;
+        }
         if (path == null)
             return;
         OpenFile(path);
@@ -238,7 +249,16 @@ public sealed class MainViewModel : ObservableObject
     {
         if (!HasOpenFile)
             return;
-        var path = await _pickSaveFile();
+        string? path;
+        try
+        {
+            path = await _pickSaveFile();
+        }
+        catch (Exception ex)
+        {
+            ReportError($"The file picker failed: {ex.Message}");
+            return;
+        }
         if (path == null)
             return;
         if (SaveToFile(path))

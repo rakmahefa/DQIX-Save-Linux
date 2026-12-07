@@ -37,23 +37,54 @@ public partial class MainWindow : Window
 
     private async Task<string?> PickOpenFileAsync()
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        try
         {
-            Title = "Open DQ9 save file",
-            AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("All files") { Patterns = ["*"] }]
-        });
-        return files.Count > 0 ? files[0].Path.LocalPath : null;
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Open DQ9 save file",
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("All files") { Patterns = ["*"] }]
+            });
+            return files.Count > 0 ? files[0].Path.LocalPath : null;
+        }
+        catch (Exception ex)
+        {
+            // Minimal sessions (no xdg-desktop-portal, no GTK fallback)
+            // must not turn the Open button into a dead end: fall back to a
+            // simple path-entry dialog.
+            return await PickPathManuallyAsync(isSave: false, ex);
+        }
     }
 
     private async Task<string?> PickSaveFileAsync()
     {
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        try
         {
-            Title = "Save DQ9 save file",
-            DefaultExtension = "sav"
-        });
-        return file?.Path.LocalPath;
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Save DQ9 save file",
+                DefaultExtension = "sav"
+            });
+            return file?.Path.LocalPath;
+        }
+        catch (Exception ex)
+        {
+            return await PickPathManuallyAsync(isSave: true, ex);
+        }
+    }
+
+    /// <summary>Plan B when the platform picker cannot open at all: the
+    /// user types the path by hand, so the editor stays usable.</summary>
+    private async Task<string?> PickPathManuallyAsync(bool isSave, Exception failure)
+    {
+        var verb = isSave ? "save" : "open";
+        return await PathEntryDialog.ShowAsync(this,
+            $"Enter a file path to {verb}",
+            "The system file picker could not be opened ("
+            + failure.GetType().Name + ": " + failure.Message
+            + "). Enter the full path of the save file instead.",
+            isSave ? "Save" : "Open",
+            "full path, e.g. /home/user/dq9.sav");
     }
 
     /// <summary>UX-04: the VM raises this before replacing an open save; the
