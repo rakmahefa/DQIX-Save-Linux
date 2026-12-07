@@ -24,6 +24,14 @@ public partial class MainWindow : Window
         // Keep the hosted shell in sync with the window data context: the
         // smoke harness replaces DataContext after construction.
         DataContextChanged += (_, _) => Root.DataContext = DataContext;
+        // The hosted MainView must get its own (local) DataContext, like the
+        // browser head does with MainView directly. A window-level
+        // DataContext set in the constructor is only inherited silently and
+        // never raises DataContextChanged on the shell, so the compiled
+        // bindings of MainView.axaml (open button, menu commands, block
+        // radios, status bar) stay at their default values: the open button
+        // renders :disabled and every menu command is grayed out.
+        Root.DataContext = _viewModel;
         DataContext = _viewModel;
     }
 
