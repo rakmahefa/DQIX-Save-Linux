@@ -10,6 +10,20 @@
         MinWidth="900" MinHeight="600"
         WindowStartupLocation="CenterScreen">
 
+  <!-- Top-level key bindings: at startup nothing is focused yet, and
+       Avalonia's KeyboardDevice only walks the KeyBindings of the focused
+       element (or of the TopLevel itself when nothing has focus). The shell
+       (MainView) carries the same set for the browser head; the event is
+       marked handled by the first match, so a shortcut never fires twice.
+       Legacy-client parity: Ctrl+O / Ctrl+S / Ctrl+Shift+S / Ctrl+Z / Ctrl+Y. -->
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}" />
+    <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
+    <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+  </Window.KeyBindings>
+
   <!-- The shell lives in MainView so the browser head can host the same
        content without a window (Avalonia.Browser forbids Window). -->
   <views:MainView x:Name="Root" />
