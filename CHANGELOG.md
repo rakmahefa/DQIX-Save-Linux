@@ -14,6 +14,45 @@ pour les paquets Debian/AppImage).
   Linux, utilisation, compilation, architecture, CI).
 - `CHANGELOG.md` — ce fichier.
 
+### Réparé — entrées souris/clavier au démarrage (2026-12-07)
+
+Signalement utilisateur sur la version Linux x64 : la fenêtre apparaît,
+mais le bouton « Open a save file… » du premier écran n'est pas cliquable et
+le raccourci Ctrl+O ne fait rien. Reproduit sur banc X11 réel (Xvfb) : **toutes
+les liaisons de l'interface restaient mortes au démarrage** — le bouton
+s'affichait avec le pseudo-état `:disabled` (texte grisé, clic sans effet),
+les commandes du menu File étaient grisées, la radio Block 1 décochée et un
+« ● Unsaved changes » fantôme s'affichait en barre d'état. Cause racine (3
+correctifs, un commit chacun) :
+
+1. **Liaisons mortes** : `MainWindow` posait le modèle de vue uniquement sur
+   la fenêtre ; la valeur était héritée silencieusement par la vue hébergée
+   (`MainView`) sans jamais lever `DataContextChanged` sur elle, donc les
+   liaisons compilées (portée `x:DataType` de `MainView.axaml`), évaluées une
+   seule fois au chargement XAML contre un contexte nul, restaient à leur
+   valeur par défaut. La tête navigateur, qui pose le contexte directement sur
+   `MainView`, était épargnée. Correctif : `Root.DataContext` est posé dans le
+   constructeur comme le fait la tête navigateur (5122c2d).
+2. **Raccourcis non enregistrés** : `MenuItem.InputGesture` n'affiche que le
+   libellé du raccourci ; aucun `KeyBinding` n'existait. Avalonia ne parcourt
+   les `KeyBinding` que de l'élément focalisé — ou du `TopLevel` quand rien
+   n'a le focus, l'état au démarrage. Les gestes Ctrl+O / Ctrl+S /
+   Ctrl+Shift+S / Ctrl+Z / Ctrl+Y (parité avec le client WinForms d'origine,
+   `MainWindow_KeyDown`) sont donc enregistrés sur la fenêtre *et* sur la vue
+   hébergée ; le premier match marque l'événement traité, aucun double
+   déclenchement (3ca2044).
+3. **Sélecteur de fichiers introuvable** : sur des sessions minimales (ni
+   portail xdg-desktop-portal, ni repli GTK), `StorageProvider` lève une
+   exception dans la commande asynchrone. Un dialogue de saisie manuelle du
+   chemin (« Enter a file path… ») prend le relais pour ouvrir/enregistrer,
+   et `OpenAsync`/`SaveAsAsync` signalent l'échec en barre d'état au lieu de
+   mourir silencieusement — la tête navigateur (interpréteur JS) est couverte
+   aussi (f655873).
+
+Vérification : suite de tests 136/136, harnais `DQ9_SMOKE` (moteur), `DQ9_SMOKE_UI`
+et `DQ9_SMOKE_SHOTS` verts ; sur banc X11 réel, clic du bouton et Ctrl+O
+ouvrent tous deux le sélecteur de fichiers.
+
 ### Étudié — performance de la navigation (2026-12-07)
 
 L'application est perçue comme lente (~2 s) à chaque clic, menu et changement
